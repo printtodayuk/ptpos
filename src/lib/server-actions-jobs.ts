@@ -831,7 +831,7 @@ export async function createJobSheetFromTillLogs({
       timestamp: Timestamp.now(),
       operator: operator || 'PTTill',
       action: 'Created',
-      details: `Auto-generated from ${validTxs.length} Till ${paymentMethod} sales. Marked Paid (Linked TIDs: ${tidString || 'N/A'}).`,
+      details: `Auto-generated from ${validTxs.length} Till ${paymentMethod} sales. Marked Paid & Delivered (Linked TIDs: ${tidString || 'N/A'}).`,
     };
 
     const finalClientName = clientName && clientName.trim() ? clientName.trim() : 'Walking Client';
@@ -865,7 +865,7 @@ export async function createJobSheetFromTillLogs({
       totalAmount: totalAmount,
       paidAmount: totalAmount,
       dueAmount: 0,
-      status: 'Ready Pickup',
+      status: 'Delivered',
       paymentStatus: 'Paid',
       specialNote: `Till ${paymentMethod} batch - ${validTxs.length} sales. Linked TIDs: ${tidString || 'N/A'}.`,
       irNumber: null,
