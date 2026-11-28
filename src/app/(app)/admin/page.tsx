@@ -421,6 +421,7 @@ export default function AdminPage() {
                   { key: 'transactions' as keyof AppFeatures, label: 'Transactions', description: 'Allow processing of non-invoicing and other transactions.' },
                   { key: 'createQuotation' as keyof AppFeatures, label: 'Create Quotation', description: 'Allow creation of new quotations.' },
                   { key: 'createInvoice' as keyof AppFeatures, label: 'Create Invoice', description: 'Allow generation of new invoices.' },
+                  { key: 'expenses' as keyof AppFeatures, label: 'Expensed', description: 'Allow managing company expenses and receipt uploads.' },
                   { key: 'manageContacts' as keyof AppFeatures, label: 'Manage Contacts', description: 'Allow adding and editing contacts.' },
                   { key: 'attendance' as keyof AppFeatures, label: 'Attendance', description: 'Allow staff to clock in and out.' },
                   { key: 'reports' as keyof AppFeatures, label: 'Reports', description: 'Allow viewing of application reports.' },

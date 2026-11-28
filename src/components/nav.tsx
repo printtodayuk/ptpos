@@ -17,6 +17,7 @@ import {
   Users,
   LogOut,
   MessageSquareQuote,
+  Receipt,
 } from 'lucide-react';
 import React from 'react';
 
@@ -46,6 +47,7 @@ const navItems: NavItem[] = [
   { href: '/quotation-report', icon: FileText, label: 'Quotation Report', featureKey: 'reports' },
   { href: '/invoice-generator', icon: FileText, label: 'Invoice Generator', featureKey: 'createInvoice' },
   { href: '/non-invoicing', icon: File, label: 'PT Till', featureKey: 'transactions' },
+  { href: '/expensed', icon: Receipt, label: 'Expensed', featureKey: 'expenses' },
   { href: '/contact-list', icon: Contact, label: 'Contact List', featureKey: 'manageContacts' },
   { href: '/attendance', icon: Clock, label: 'Attendance', featureKey: 'attendance' },
   { href: '/attendance-report', icon: Briefcase, label: 'Time Report', featureKey: 'reports' },

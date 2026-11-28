@@ -10,6 +10,7 @@ const defaultFeatures: AppFeatures = {
   transactions: true,
   createQuotation: true,
   createInvoice: true,
+  expenses: true,
   manageContacts: true,
   manageTasks: true,
   attendance: true,

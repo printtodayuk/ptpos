@@ -302,6 +302,7 @@ export const AppFeaturesSchema = z.object({
   transactions: z.boolean().default(true),
   createQuotation: z.boolean().default(true),
   createInvoice: z.boolean().default(true),
+  expenses: z.boolean().default(true),
   manageContacts: z.boolean().default(true),
   manageTasks: z.boolean().default(true),
   attendance: z.boolean().default(true),
@@ -309,6 +310,36 @@ export const AppFeaturesSchema = z.object({
 });
 
 export type AppFeatures = z.infer<typeof AppFeaturesSchema>;
+
+export const expenseVatModes = ['including_vat', 'excluding_vat_20', 'excluding_vat_manual'] as const;
+export type ExpenseVatMode = (typeof expenseVatModes)[number];
+
+export const ExpenseSchema = z.object({
+  id: z.string().optional(),
+  spentDate: z.union([z.date(), z.string()]),
+  companyProfileId: z.string().min(1, 'Company is required.'),
+  companyName: z.string().min(1, 'Company name is required.'),
+  reference: z.string().trim().min(1, 'Reference is required.'),
+  vatMode: z.enum(expenseVatModes),
+  enteredAmount: z.coerce.number().min(0, 'Amount cannot be negative.'),
+  netAmount: z.coerce.number().min(0),
+  vatAmount: z.coerce.number().min(0),
+  totalAmount: z.coerce.number().min(0),
+  notes: z.string().optional().nullable(),
+  attachmentUrl: z.string().optional().nullable(),
+  attachmentKey: z.string().optional().nullable(),
+  attachmentName: z.string().optional().nullable(),
+  attachmentType: z.string().optional().nullable(),
+  operator: z.string().optional().default('System'),
+  createdAt: z.any().optional(),
+  updatedAt: z.any().optional(),
+});
+
+export type Expense = Omit<z.infer<typeof ExpenseSchema>, 'spentDate' | 'createdAt' | 'updatedAt'> & {
+  spentDate: Date | string;
+  createdAt?: Date | string | null;
+  updatedAt?: Date | string | null;
+};
 
 export const SmtpSettingsSchema = z.object({
   host: z.string().trim().min(1, 'SMTP host is required.'),
