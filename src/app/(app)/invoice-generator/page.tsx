@@ -140,6 +140,7 @@ export default function InvoiceGeneratorPage() {
                 companyProfiles={profiles}
                 isOpen={!!invoiceToView}
                 onClose={() => setInvoiceToView(null)}
+                onEmailSent={fetchData}
             />
             
             <AlertDialog open={!!invoiceToDelete} onOpenChange={() => setInvoiceToDelete(null)}>

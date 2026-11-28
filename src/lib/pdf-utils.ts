@@ -119,6 +119,20 @@ export async function exportToPdfA4(element: HTMLElement, filename: string): Pro
 }
 
 /**
+ * Generates a base64-encoded A4 PDF string for email attachments.
+ */
+export async function generatePdfBase64A4(element: HTMLElement): Promise<string> {
+  const canvas = await captureElementToCanvas(element);
+  const imgData = canvas.toDataURL('image/jpeg', 0.88);
+  const pdf = new jsPDF('p', 'mm', 'a4');
+  const pdfWidth = pdf.internal.pageSize.getWidth();
+  const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+  pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+  const dataUri = pdf.output('datauristring');
+  return dataUri.split(',')[1] || '';
+}
+
+/**
  * Exports a Delivery Note element to standard 4x6 inch portrait PDF.
  */
 export async function exportDeliveryNotePdf(element: HTMLElement, filename: string): Promise<void> {

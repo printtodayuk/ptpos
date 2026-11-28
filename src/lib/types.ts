@@ -308,3 +308,18 @@ export const AppFeaturesSchema = z.object({
 });
 
 export type AppFeatures = z.infer<typeof AppFeaturesSchema>;
+
+export const SmtpSettingsSchema = z.object({
+  host: z.string().trim().min(1, 'SMTP host is required.'),
+  port: z.coerce.number().int().min(1).max(65535).default(587),
+  secure: z.boolean().default(false),
+  username: z.string().trim().min(1, 'SMTP username/email is required.'),
+  password: z.string().min(1, 'SMTP password / app password is required.'),
+  fromName: z.string().trim().optional().default('Print Today'),
+  fromEmail: z.string().trim().email('Valid sender email is required.'),
+  replyTo: z.string().trim().email('Valid reply-to email is required.').optional().or(z.literal('')),
+  updatedAt: z.any().optional(),
+  updatedBy: z.string().optional(),
+});
+
+export type SmtpSettings = z.infer<typeof SmtpSettingsSchema>;
