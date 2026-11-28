@@ -27,6 +27,7 @@ import { db } from '@/lib/firebase';
 import { format } from 'date-fns';
 import { addTransaction, getNextTransactionId } from './server-actions';
 import { getLondonDateString, getLondonCurrentDate } from '@/lib/london-time';
+import { syncLinkedInvoicesFromJobSheet } from './invoice-sync';
 
 
 const CreateJobSheetSchema = JobSheetSchema.omit({
@@ -265,8 +266,21 @@ export async function updateJobSheet(
       validatedData.data.invoiceNumber
     );
 
+    const existingPaid = Number(originalJobSheet.paidAmount || 0);
+    const updatedTotal = Number(validatedData.data.totalAmount || 0);
+    const recalculatedDue = Math.max(0, Number((updatedTotal - existingPaid).toFixed(2)));
+    let recalculatedPaymentStatus: PaymentStatus = 'Unpaid';
+    if (recalculatedDue <= 0 && (updatedTotal > 0 || existingPaid > 0)) {
+      recalculatedPaymentStatus = 'Paid';
+    } else if (existingPaid > 0) {
+      recalculatedPaymentStatus = 'Partially Paid';
+    }
+
     const dataToUpdate: any = {
         ...validatedData.data,
+        paidAmount: existingPaid,
+        dueAmount: recalculatedDue,
+        paymentStatus: recalculatedPaymentStatus,
         searchKeywords: keywords,
         date: Timestamp.fromDate(validatedData.data.date as Date),
     };
@@ -309,9 +323,20 @@ export async function updateJobSheet(
     }
     
     await updateDoc(jobSheetRef, dataToUpdate);
+
+    // Sync any linked invoice(s) with updated items, prices, totals, and payment status
+    await syncLinkedInvoicesFromJobSheet(id, {
+      ...originalJobSheet,
+      ...validatedData.data,
+      jobId: originalJobSheet.jobId,
+      paidAmount: existingPaid,
+      dueAmount: recalculatedDue,
+      paymentStatus: recalculatedPaymentStatus,
+    });
     
     revalidatePath('/job-sheet');
     revalidatePath('/js-report');
+    revalidatePath('/invoice-generator');
     const updatedDoc = await getDoc(jobSheetRef);
     const updatedData = updatedDoc.data();
      let jobSheet: JobSheet | null = null;

@@ -174,15 +174,34 @@ export function buildInvoiceEmailHtml({
   companyProfile?: CompanyProfile | null;
   customMessage: string;
 }): string {
+  const total = Number(invoice.totalAmount || 0);
+  const paid =
+    typeof invoice.paidAmount === 'number'
+      ? invoice.paidAmount
+      : invoice.status === 'Paid'
+      ? total
+      : 0;
+  const due =
+    typeof invoice.dueAmount === 'number'
+      ? Math.max(0, invoice.dueAmount)
+      : Math.max(0, Number((total - paid).toFixed(2)));
+
   return buildDocumentEmailHtml({
     documentLabel: 'INVOICE',
     documentNumber: invoice.invoiceId,
-    amountLabel: 'Amount Due / Total',
-    totalAmount: invoice.totalAmount,
+    amountLabel: paid > 0 ? 'Amount Due' : 'Amount Due / Total',
+    totalAmount: paid > 0 ? due : total,
     summaryRows: [
       { label: 'Invoice Number', value: invoice.invoiceId },
       { label: 'Issue Date', value: invoice.date ? format(new Date(invoice.date), 'dd MMM yyyy') : '-' },
       { label: 'Due Date', value: invoice.dueDate ? format(new Date(invoice.dueDate), 'dd MMM yyyy') : '-' },
+      { label: 'Invoice Total', value: `£${total.toFixed(2)}` },
+      ...(paid > 0
+        ? [
+            { label: 'Amount Paid', value: `£${paid.toFixed(2)}` },
+            { label: 'Amount Due', value: `£${due.toFixed(2)}` },
+          ]
+        : []),
       { label: 'Status', value: invoice.status || 'Sent' },
     ],
     attachmentFilename: `Invoice-${invoice.invoiceId}.pdf`,

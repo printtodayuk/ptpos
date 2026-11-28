@@ -12,6 +12,18 @@ type InvoiceViewProps = {
 export function InvoiceView({ invoice, companyProfile }: InvoiceViewProps) {
   if (!invoice) return null;
 
+  const totalAmount = Number(invoice.totalAmount || 0);
+  const paidAmount =
+    typeof invoice.paidAmount === 'number'
+      ? invoice.paidAmount
+      : invoice.status === 'Paid'
+      ? totalAmount
+      : 0;
+  const dueAmount =
+    typeof invoice.dueAmount === 'number'
+      ? Math.max(0, invoice.dueAmount)
+      : Math.max(0, Number((totalAmount - paidAmount).toFixed(2)));
+
   return (
     <div 
       id="invoice-to-print" 
@@ -90,7 +102,9 @@ export function InvoiceView({ invoice, companyProfile }: InvoiceViewProps) {
                 {invoice.discountAmount > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>- £{invoice.discountAmount.toFixed(2)}</span></div>}
                 <div className="flex justify-between"><span className="text-muted-foreground">VAT (20%)</span><span>£{invoice.vatAmount.toFixed(2)}</span></div>
                 <div className="border-t border-black my-2"></div>
-                <div className="flex justify-between font-bold text-lg"><span>Total</span><span>£{invoice.totalAmount.toFixed(2)}</span></div>
+                <div className="flex justify-between font-bold text-lg"><span>Total</span><span>£{totalAmount.toFixed(2)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-muted-foreground">Amount Paid</span><span className="font-semibold">£{paidAmount.toFixed(2)}</span></div>
+                <div className="flex justify-between font-bold text-base border-t border-black/40 pt-1.5"><span>Amount Due</span><span>£{dueAmount.toFixed(2)}</span></div>
             </div>
         </div>
       </main>

@@ -43,6 +43,11 @@ export function ExpenseViewDialog({
       <DialogContent className="max-w-[1440px] w-[96vw] h-[92vh] p-0 flex flex-col overflow-hidden gap-0">
         <DialogHeader className="px-6 py-4 border-b bg-background shrink-0 flex flex-row items-center justify-between space-y-0">
           <div className="flex items-center gap-3 flex-wrap">
+            {expense.exId && (
+              <Badge variant="outline" className="font-mono font-bold">
+                {expense.exId}
+              </Badge>
+            )}
             <DialogTitle className="text-lg font-bold">
               Expense Details — {expense.reference}
             </DialogTitle>
@@ -76,6 +81,13 @@ export function ExpenseViewDialog({
               </div>
 
               <div className="grid grid-cols-1 gap-3 text-sm">
+                {expense.exId && (
+                  <div className="flex items-center justify-between py-1 border-b border-border/50">
+                    <span className="text-muted-foreground">ExID</span>
+                    <span className="font-mono font-bold">{expense.exId}</span>
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between py-1 border-b border-border/50">
                   <span className="text-muted-foreground flex items-center gap-1.5">
                     <Building2 className="h-4 w-4 text-indigo-500" />

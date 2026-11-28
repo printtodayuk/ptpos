@@ -22,6 +22,7 @@ import { z } from 'zod';
 import type { CompanyProfile, Invoice, InvoiceStatus } from '@/lib/types';
 import { CompanyProfileSchema, InvoiceSchema } from '@/lib/types';
 import { db } from '@/lib/firebase';
+import { computeInvoicePaymentFields } from './invoice-sync';
 
 const CreateCompanyProfileSchema = CompanyProfileSchema.omit({ id: true, createdAt: true });
 const CreateInvoiceSchema = InvoiceSchema.omit({ id: true, invoiceId: true, createdAt: true });
@@ -180,8 +181,40 @@ export async function saveInvoice(
 
   const targetJobSheetId = linkedJobSheetId || data.jobSheetId || null;
 
+  let syncedPaidAmount = Number(validatedData.data.paidAmount || 0);
+  if (targetJobSheetId) {
+    try {
+      const jsSnap = await getDoc(doc(db, 'jobSheets', targetJobSheetId));
+      if (jsSnap.exists()) {
+        syncedPaidAmount = Number(jsSnap.data().paidAmount || 0);
+      }
+    } catch (err) {
+      console.error('Error reading linked Job Sheet payments for invoice:', err);
+    }
+  } else if (validatedData.data.jobId) {
+    try {
+      const jsSnap = await getDocs(
+        query(collection(db, 'jobSheets'), where('jobId', '==', validatedData.data.jobId), limit(1))
+      );
+      if (!jsSnap.empty) {
+        syncedPaidAmount = Number(jsSnap.docs[0].data().paidAmount || 0);
+      }
+    } catch (err) {
+      console.error('Error querying linked Job Sheet by jobId:', err);
+    }
+  }
+
+  const paymentFields = computeInvoicePaymentFields(
+    validatedData.data.totalAmount,
+    syncedPaidAmount,
+    validatedData.data.status
+  );
+
   const dataToSave: any = {
     ...validatedData.data,
+    paidAmount: paymentFields.paidAmount,
+    dueAmount: paymentFields.dueAmount,
+    status: paymentFields.status,
     date: Timestamp.fromDate(validatedData.data.date as Date),
     dueDate: Timestamp.fromDate(validatedData.data.dueDate as Date),
     jobSheetId: targetJobSheetId,

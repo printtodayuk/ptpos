@@ -61,6 +61,16 @@ export function InvoiceForm({ companyProfiles, invoiceToEdit, jobSheetToInvoice,
                 if (air?.id) defaultProfileId = air.id;
             }
 
+            const jTotal = Number(jobSheetToInvoice.totalAmount || 0);
+            const jPaid = Number(jobSheetToInvoice.paidAmount || 0);
+            const jDue = Math.max(0, Number((jTotal - jPaid).toFixed(2)));
+            let initialStatus: 'Draft' | 'Paid' | 'Partially Paid' = 'Draft';
+            if (jDue <= 0 && (jTotal > 0 || jPaid > 0)) {
+                initialStatus = 'Paid';
+            } else if (jPaid > 0) {
+                initialStatus = 'Partially Paid';
+            }
+
             return {
                 companyProfileId: defaultProfileId,
                 clientName: jobSheetToInvoice.clientName || '',
@@ -80,9 +90,11 @@ export function InvoiceForm({ companyProfiles, invoiceToEdit, jobSheetToInvoice,
                 discountAmount: jobSheetToInvoice.discountAmount || 0,
                 subTotalAfterDiscount: jobSheetToInvoice.subTotalAfterDiscount || jobSheetToInvoice.subTotal || 0,
                 vatAmount: jobSheetToInvoice.vatAmount || 0,
-                totalAmount: jobSheetToInvoice.totalAmount || 0,
+                totalAmount: jTotal,
+                paidAmount: jPaid,
+                dueAmount: jDue,
                 notes: `Job Sheet Ref: ${jobSheetToInvoice.jobId}${jobSheetToInvoice.irNumber ? ` | IR: ${jobSheetToInvoice.irNumber}` : ''}`,
-                status: 'Draft' as const,
+                status: initialStatus,
                 jobSheetId: jobSheetToInvoice.id || null,
                 jobId: jobSheetToInvoice.jobId || null,
             };

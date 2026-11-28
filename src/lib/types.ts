@@ -239,6 +239,8 @@ export const InvoiceSchema = z.object({
   subTotalAfterDiscount: z.number(),
   vatAmount: z.number(),
   totalAmount: z.number(),
+  paidAmount: z.coerce.number().min(0).default(0).optional(),
+  dueAmount: z.coerce.number().min(0).optional(),
   status: z.enum(invoiceStatus).default('Draft'),
   notes: z.string().optional(),
   jobSheetId: z.string().optional().nullable(),
@@ -316,6 +318,7 @@ export type ExpenseVatMode = (typeof expenseVatModes)[number];
 
 export const ExpenseSchema = z.object({
   id: z.string().optional(),
+  exId: z.string().optional(),
   spentDate: z.union([z.date(), z.string()]),
   companyProfileId: z.string().min(1, 'Company is required.'),
   companyName: z.string().min(1, 'Company name is required.'),

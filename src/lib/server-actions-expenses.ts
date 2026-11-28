@@ -9,6 +9,7 @@ import {
   getDocs,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   Timestamp,
   updateDoc,
@@ -21,6 +22,40 @@ import { ExpenseSchema, type Expense } from '@/lib/types';
 
 const SaveExpenseSchema = ExpenseSchema.omit({ createdAt: true, updatedAt: true });
 
+async function getNextExpenseId(): Promise<string> {
+  const counterRef = doc(db, 'counters', 'expenses');
+
+  const newCount = await runTransaction(db, async (transaction) => {
+    const counterDoc = await transaction.get(counterRef);
+    if (!counterDoc.exists()) {
+      let maxNum = 0;
+      try {
+        const snap = await getDocs(collection(db, 'expenses'));
+        snap.docs.forEach((d) => {
+          const exId = d.data().exId as string | undefined;
+          if (exId) {
+            const parsed = parseInt(exId.replace(/^EX/i, ''), 10);
+            if (!isNaN(parsed) && parsed > maxNum) {
+              maxNum = parsed;
+            }
+          }
+        });
+      } catch (err) {
+        console.error('Error scanning existing expenses for ExID counter:', err);
+      }
+      const initialCount = maxNum > 0 ? maxNum + 1 : 1;
+      transaction.set(counterRef, { count: initialCount });
+      return initialCount;
+    }
+
+    const nextCount = (counterDoc.data().count || 0) + 1;
+    transaction.update(counterRef, { count: nextCount });
+    return nextCount;
+  });
+
+  return `EX${String(newCount).padStart(4, '0')}`;
+}
+
 export async function getExpenses(): Promise<Expense[]> {
   try {
     const q = query(collection(db, 'expenses'), orderBy('spentDate', 'desc'));
@@ -30,6 +65,7 @@ export async function getExpenses(): Promise<Expense[]> {
       return {
         ...data,
         id: d.id,
+        exId: data.exId || '',
         spentDate: data.spentDate?.toDate
           ? data.spentDate.toDate().toISOString()
           : data.spentDate || new Date().toISOString(),
@@ -56,7 +92,7 @@ export async function saveExpense(
   }
 
   try {
-    const { id, spentDate, ...rest } = validated.data;
+    const { id, spentDate, exId, ...rest } = validated.data;
     const spentDateObj = spentDate instanceof Date ? spentDate : new Date(spentDate);
 
     const payload: Record<string, any> = {
@@ -69,16 +105,23 @@ export async function saveExpense(
     if (id) {
       const existingRef = doc(db, 'expenses', id);
       const existingSnap = await getDoc(existingRef);
-      const prevKey = existingSnap.exists() ? existingSnap.data().attachmentKey : null;
+      const existingData = existingSnap.exists() ? existingSnap.data() : null;
+      const prevKey = existingData?.attachmentKey || null;
+
+      if (!existingData?.exId) {
+        payload.exId = await getNextExpenseId();
+      }
 
       await updateDoc(existingRef, payload);
 
-      if (prevKey && rest.attachmentKey && prevKey !== rest.attachmentKey) {
+      if (prevKey && prevKey !== rest.attachmentKey) {
         await deleteS3Object(prevKey);
       }
     } else {
+      const nextExId = await getNextExpenseId();
       const createdRef = await addDoc(collection(db, 'expenses'), {
         ...payload,
+        exId: nextExId,
         createdAt: serverTimestamp(),
       });
       targetId = createdRef.id;
@@ -92,6 +135,7 @@ export async function saveExpense(
       ? ({
           ...savedData,
           id: savedSnap.id,
+          exId: savedData.exId || '',
           spentDate: savedData.spentDate?.toDate
             ? savedData.spentDate.toDate().toISOString()
             : new Date().toISOString(),
@@ -102,7 +146,7 @@ export async function saveExpense(
 
     return {
       success: true,
-      message: id ? 'Expense updated successfully.' : 'Expense added successfully.',
+      message: id ? 'Expense updated successfully.' : `Expense ${expense?.exId || ''} added successfully.`,
       expense,
     };
   } catch (error) {

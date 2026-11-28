@@ -247,7 +247,16 @@ export function InvoicesTable({ invoices, companyProfiles, onEdit, onDelete, onV
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right font-black text-sm">
-                    £{invoice.totalAmount.toFixed(2)}
+                    <div>£{invoice.totalAmount.toFixed(2)}</div>
+                    {(typeof invoice.paidAmount === 'number' && invoice.paidAmount > 0) && (
+                      <div className="text-[11px] font-medium text-muted-foreground">
+                        Paid: £{invoice.paidAmount.toFixed(2)} &bull; Due: £
+                        {(typeof invoice.dueAmount === 'number'
+                          ? Math.max(0, invoice.dueAmount)
+                          : Math.max(0, invoice.totalAmount - invoice.paidAmount)
+                        ).toFixed(2)}
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>

@@ -1,8 +1,10 @@
 
 'use client';
 
-import { useState, useEffect, useTransition } from 'react';
+import { useState, useEffect, useTransition, useMemo } from 'react';
 import { Building, Plus, Loader2, Edit, Trash2 } from 'lucide-react';
+import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -45,7 +47,34 @@ export default function InvoiceGeneratorPage() {
 
     useEffect(() => {
         fetchData();
+
+        // Live listener so changes to linked JIDs (prices, payments, status) reflect immediately
+        const q = query(collection(db, 'invoices'), orderBy('createdAt', 'desc'));
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            const liveInvoices = snapshot.docs.map((d) => {
+                const data = d.data();
+                return {
+                    ...data,
+                    id: d.id,
+                    date: data.date?.toDate ? data.date.toDate().toISOString() : data.date,
+                    dueDate: data.dueDate?.toDate ? data.dueDate.toDate().toISOString() : data.dueDate,
+                    createdAt: data.createdAt?.toDate
+                        ? data.createdAt.toDate().toISOString()
+                        : data.createdAt
+                        ? String(data.createdAt)
+                        : null,
+                } as Invoice;
+            });
+            setInvoices(liveInvoices);
+        });
+
+        return () => unsubscribe();
     }, []);
+
+    const liveInvoiceToView = useMemo(() => {
+        if (!invoiceToView) return null;
+        return invoices.find((inv) => inv.id === invoiceToView.id) || invoiceToView;
+    }, [invoices, invoiceToView]);
     
     const handleProfileSaved = () => {
         setIsProfileDialogOpen(false);
@@ -136,9 +165,9 @@ export default function InvoiceGeneratorPage() {
             </Dialog>
 
             <InvoiceViewDialog 
-                invoice={invoiceToView}
+                invoice={liveInvoiceToView}
                 companyProfiles={profiles}
-                isOpen={!!invoiceToView}
+                isOpen={!!liveInvoiceToView}
                 onClose={() => setInvoiceToView(null)}
                 onEmailSent={fetchData}
             />

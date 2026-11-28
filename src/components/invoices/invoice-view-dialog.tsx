@@ -163,10 +163,10 @@ export function InvoiceViewDialog({
         .invoice-view { width: 210mm; min-height: 297mm; margin: auto; padding: 2rem; background: white; color: black; }
         .grid { display: grid; } .gap-4 { gap: 1rem; } .gap-8 { gap: 2rem; } .mt-8 { margin-top: 2rem; } .mb-8 { margin-bottom: 2rem; }
         .flex { display: flex; } .justify-between { justify-content: space-between; } .items-start { align-items: flex-start; } .flex-col { flex-direction: column; }
-        .text-right { text-align: right; } .text-sm { font-size: 0.875rem; } .text-xs { font-size: 0.75rem; } .text-lg { font-size: 1.125rem; } .text-2xl { font-size: 1.5rem; } .text-4xl { font-size: 2.25rem; }
-        .font-bold { font-weight: 700; } .font-light { font-weight: 300; }
+        .text-right { text-align: right; } .text-sm { font-size: 0.875rem; } .text-xs { font-size: 0.75rem; } .text-base { font-size: 1rem; } .text-lg { font-size: 1.125rem; } .text-2xl { font-size: 1.5rem; } .text-4xl { font-size: 2.25rem; }
+        .font-bold { font-weight: 700; } .font-semibold { font-weight: 600; } .font-light { font-weight: 300; }
         .text-muted-foreground { color: #64748b; }
-        .border-b { border-bottom-width: 1px; } .border-t { border-top-width: 1px; } .border-black { border-color: #000; } .pb-8 { padding-bottom: 2rem; }
+        .border-b { border-bottom-width: 1px; } .border-t { border-top-width: 1px; } .border-black { border-color: #000; } .border-black\\/40 { border-color: rgba(0,0,0,0.4); } .pb-8 { padding-bottom: 2rem; } .pt-1\\.5 { padding-top: 0.375rem; }
         .bg-gray-50 { background-color: #f9fafb; } .border { border-style: solid; border-width: 1px; } .rounded-md { border-radius: 0.375rem; } .p-4 { padding: 1rem; } .mb-4 { margin-bottom: 1rem; } .mt-4 { margin-top: 1rem; } .pt-3 { padding-top: 0.75rem; } .text-center { text-align: center; } .tracking-wide { letter-spacing: 0.025em; }
         .whitespace-pre-wrap { white-space: pre-wrap; }
         table { width: 100%; border-collapse: collapse; } th { text-align: left; }

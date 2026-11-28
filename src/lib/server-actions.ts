@@ -39,6 +39,7 @@ import { TransactionSchema } from '@/lib/types';
 import { db } from '@/lib/firebase';
 import { startOfDay, endOfDay, parseISO, isValid } from 'date-fns';
 import { getLondonDateString } from '@/lib/london-time';
+import { syncLinkedInvoicesFromJobSheet } from './invoice-sync';
 
 const CreateTransactionSchema = TransactionSchema.omit({
   id: true,
@@ -101,6 +102,16 @@ async function updateJobSheetPaymentStatus(jobId: string, transactionIdToExclude
         dueAmount: newDueAmount,
         paymentStatus: newPaymentStatus,
     });
+
+    await syncLinkedInvoicesFromJobSheet(jobSheetSnapshot.docs[0].id, {
+        ...jobSheetData,
+        jobId,
+        paidAmount: totalPaid,
+        dueAmount: newDueAmount,
+        paymentStatus: newPaymentStatus,
+    });
+
+    revalidatePath('/invoice-generator');
 }
 
 
