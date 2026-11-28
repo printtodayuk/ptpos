@@ -110,6 +110,7 @@ export type QuotationHistory = z.infer<typeof QuotationHistorySchema>;
 export const QuotationSchema = z.object({
   id: z.string().optional(),
   quotationId: z.string().optional(),
+  companyProfileId: z.string().optional().nullable(),
   invoiceNumber: z.string().optional().nullable(),
   tid: z.string().optional().nullable(),
   date: z.union([z.date(), z.string()]),

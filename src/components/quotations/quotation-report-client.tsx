@@ -4,12 +4,13 @@
 
 import { useState, useTransition, useEffect, useCallback, useMemo } from 'react';
 import { getAllQuotations, searchQuotations, exportAllQuotations, deleteQuotation, createJobSheetFromQuotation } from '@/lib/server-actions-quotations';
+import { getCompanyProfiles } from '@/lib/server-actions-invoices';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Loader2, Search, Download, RefreshCw } from 'lucide-react';
 import { getCachedData, setCachedData, invalidateCache } from '@/lib/client-cache';
-import type { Quotation, QuotationStatus, Operator } from '@/lib/types';
+import type { CompanyProfile, Quotation, QuotationStatus, Operator } from '@/lib/types';
 import { quotationStatus, operators } from '@/lib/types';
 import { useDebounce } from '@/hooks/use-debounce';
 import { QuotationsTable } from './quotations-table';
@@ -28,6 +29,8 @@ export function QuotationReportClient() {
   const [searchTerm, setSearchTerm] = useState('');
   const [quotationStatusFilter, setQuotationStatusFilter] = useState<QuotationStatus | 'all'>('all');
   const [operatorFilter, setOperatorFilter] = useState<Operator | 'all'>('all');
+  const [companyFilter, setCompanyFilter] = useState<string>('all');
+  const [companyProfiles, setCompanyProfiles] = useState<CompanyProfile[]>([]);
   const [allQuotations, setAllQuotations] = useState<Quotation[]>([]);
   const [isSearching, startSearchTransition] = useTransition();
   const [isExporting, startExportTransition] = useTransition();
@@ -61,11 +64,15 @@ export function QuotationReportClient() {
 
   useEffect(() => {
     fetchQuotations();
+    getCompanyProfiles().then(setCompanyProfiles).catch(() => {});
   }, [fetchQuotations]);
 
   const results = useMemo(() => {
     let list = allQuotations;
 
+    if (companyFilter !== 'all') {
+      list = list.filter(q => q.companyProfileId === companyFilter);
+    }
     if (quotationStatusFilter !== 'all') {
       list = list.filter(q => q.status === quotationStatusFilter);
     }
@@ -94,7 +101,7 @@ export function QuotationReportClient() {
     }
 
     return list;
-  }, [allQuotations, quotationStatusFilter, operatorFilter, debouncedSearchTerm]);
+  }, [allQuotations, companyFilter, quotationStatusFilter, operatorFilter, debouncedSearchTerm]);
 
   const handleExport = () => {
     startExportTransition(async () => {
@@ -219,8 +226,13 @@ export function QuotationReportClient() {
 
       <QuotationViewDialog
         quotation={quotationToView}
+        companyProfiles={companyProfiles}
         isOpen={!!quotationToView}
         onClose={() => setQuotationToView(null)}
+        onEmailSent={() => {
+          invalidateCache('quotations_all');
+          fetchQuotations(true);
+        }}
       />
 
        <QuotationHistoryDialog
@@ -290,6 +302,30 @@ export function QuotationReportClient() {
           </div>
           
           <div className="flex flex-col gap-4">
+             {companyProfiles.length > 0 && (
+               <div>
+                  <span className="text-sm font-medium text-muted-foreground mr-2">Company Profile:</span>
+                  <div className="flex flex-wrap items-center gap-2 mt-1">
+                      <Button
+                          variant={companyFilter === 'all' ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() => setCompanyFilter('all')}
+                      >
+                          All
+                      </Button>
+                      {companyProfiles.map(p => (
+                      <Button
+                          key={p.id}
+                          variant={companyFilter === p.id ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() => setCompanyFilter(p.id!)}
+                      >
+                          {p.name}
+                      </Button>
+                      ))}
+                  </div>
+              </div>
+             )}
              <div>
                 <span className="text-sm font-medium text-muted-foreground mr-2">Operator:</span>
                 <div className="flex flex-wrap items-center gap-2">
@@ -331,6 +367,7 @@ export function QuotationReportClient() {
           ) : (
             <QuotationsTable
               quotations={results}
+              companyProfiles={companyProfiles}
               onEdit={handleEdit}
               onView={handleView}
               onDelete={handleDeleteRequest}

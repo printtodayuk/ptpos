@@ -20,7 +20,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { addQuotation, updateQuotation } from '@/lib/server-actions-quotations';
-import { QuotationSchema, quotationStatus, type Quotation, type Operator, jobSheetTypes as quotationTypes, type Contact } from '@/lib/types';
+import { getCompanyProfiles } from '@/lib/server-actions-invoices';
+import { QuotationSchema, quotationStatus, type Quotation, type Operator, jobSheetTypes as quotationTypes, type Contact, type CompanyProfile } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '../ui/card';
 import { QuotationViewDialog } from './quotation-view-dialog';
@@ -36,7 +37,8 @@ type QuotationFormProps = {
 type FormValues = Omit<Quotation, 'id' | 'createdAt' | 'quotationId'>;
 
 
-const getFreshDefaultValues = (operator: Operator | null): Partial<FormValues> => ({
+const getFreshDefaultValues = (operator: Operator | null, defaultProfileId?: string): Partial<FormValues> => ({
+  companyProfileId: defaultProfileId || '',
   date: new Date(),
   operator: operator || undefined,
   clientName: '',
@@ -63,6 +65,7 @@ export function QuotationForm({ onQuotationAdded, quotationToEdit }: QuotationFo
   const { operator: loggedInOperator, operators: dynamicOperators } = useSession();
   const [lastQuotation, setLastQuotation] = useState<Quotation | null>(null);
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [companyProfiles, setCompanyProfiles] = useState<CompanyProfile[]>([]);
 
   const isEditMode = !!quotationToEdit;
   const isLocked = isEditMode && !!quotationToEdit.jid;
@@ -76,6 +79,21 @@ export function QuotationForm({ onQuotationAdded, quotationToEdit }: QuotationFo
     control: form.control,
     name: 'jobItems',
   });
+
+  useEffect(() => {
+    let active = true;
+    getCompanyProfiles().then((profiles) => {
+      if (!active) return;
+      setCompanyProfiles(profiles);
+      if (!quotationToEdit && !form.getValues('companyProfileId') && profiles.length > 0) {
+        const printToday = profiles.find((p) => p.name.toLowerCase().includes('print today'));
+        form.setValue('companyProfileId', printToday?.id || profiles[0].id || '');
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [quotationToEdit, form]);
 
   // Real-time contacts listener to ensure latest data is always available
   useEffect(() => {
@@ -95,10 +113,15 @@ export function QuotationForm({ onQuotationAdded, quotationToEdit }: QuotationFo
   }, []);
 
   useEffect(() => {
+    const defaultProfile =
+      companyProfiles.find((p) => p.name.toLowerCase().includes('print today'))?.id ||
+      companyProfiles[0]?.id ||
+      '';
     if (quotationToEdit) {
         const deliveryByDate = quotationToEdit.deliveryBy ? new Date(quotationToEdit.deliveryBy) : undefined;
         form.reset({
             ...(quotationToEdit as any),
+            companyProfileId: quotationToEdit.companyProfileId || defaultProfile,
             date: new Date(quotationToEdit.date),
             deliveryBy: deliveryByDate,
             jid: quotationToEdit.jid || '',
@@ -108,9 +131,9 @@ export function QuotationForm({ onQuotationAdded, quotationToEdit }: QuotationFo
             companyName: quotationToEdit.companyName || '',
         });
     } else {
-        form.reset(getFreshDefaultValues(loggedInOperator));
+        form.reset(getFreshDefaultValues(loggedInOperator, defaultProfile));
     }
-  }, [quotationToEdit, form, loggedInOperator]);
+  }, [quotationToEdit, form, loggedInOperator, companyProfiles]);
 
 
   const watchedJobItems = form.watch('jobItems');
@@ -214,7 +237,11 @@ export function QuotationForm({ onQuotationAdded, quotationToEdit }: QuotationFo
           toast({ title: 'Success', description: `Quotation ${result.quotation.quotationId} created.` });
         }
         if (!isEditMode) {
-            form.reset(getFreshDefaultValues(loggedInOperator));
+            const defaultProfile =
+              companyProfiles.find((p) => p.name.toLowerCase().includes('print today'))?.id ||
+              companyProfiles[0]?.id ||
+              '';
+            form.reset(getFreshDefaultValues(loggedInOperator, defaultProfile));
         }
         onQuotationAdded?.();
       } else {
@@ -235,8 +262,10 @@ export function QuotationForm({ onQuotationAdded, quotationToEdit }: QuotationFo
     <>
       <QuotationViewDialog 
         quotation={lastQuotation}
+        companyProfiles={companyProfiles}
         isOpen={!!lastQuotation && !isEditMode}
         onClose={() => setLastQuotation(null)}
+        onEmailSent={() => onQuotationAdded?.()}
       />
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 max-w-7xl mx-auto">
          {!isEditMode && (
@@ -414,6 +443,21 @@ export function QuotationForm({ onQuotationAdded, quotationToEdit }: QuotationFo
                         <CardTitle className="text-base font-black tracking-tight text-emerald-950 dark:text-emerald-100">Quotation Details</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4 p-6">
+                        <div className="space-y-2">
+                            <Label htmlFor="companyProfileId" className="font-bold text-xs uppercase tracking-wider text-emerald-900 dark:text-emerald-300">Company Profile</Label>
+                            <Controller name="companyProfileId" control={form.control} render={({ field }) => (
+                            <Select onValueChange={field.onChange} value={field.value || ''} disabled={isLocked}>
+                                <SelectTrigger className="rounded-2xl h-11 font-semibold bg-white/90 dark:bg-slate-900/90 border-emerald-200/80">
+                                    <SelectValue placeholder="Select Company Profile" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {companyProfiles.map(p => (
+                                        <SelectItem key={p.id} value={p.id!}>{p.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            )} />
+                        </div>
                         <div className="space-y-2">
                             <Label htmlFor="operator" className="font-bold text-xs uppercase tracking-wider text-emerald-900 dark:text-emerald-300">Assigned Operator</Label>
                             <Controller name="operator" control={form.control} render={({ field }) => (

@@ -8,7 +8,7 @@ import { MoreHorizontal, Eye, Edit, Trash2, History, FilePlus } from 'lucide-rea
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import type { Quotation, QuotationStatus } from '@/lib/types';
+import type { CompanyProfile, Quotation, QuotationStatus } from '@/lib/types';
 import { Badge } from '../ui/badge';
 import { cn } from '@/lib/utils';
 import { SimplePagination } from '../ui/pagination';
@@ -16,6 +16,7 @@ import { SimplePagination } from '../ui/pagination';
 
 type QuotationsTableProps = {
   quotations: Quotation[];
+  companyProfiles?: CompanyProfile[];
   onView: (quotation: Quotation) => void;
   onEdit: (quotation: Quotation) => void;
   onDelete: (quotation: Quotation) => void;
@@ -25,12 +26,17 @@ type QuotationsTableProps = {
 
 export function QuotationsTable({ 
   quotations,
+  companyProfiles = [],
   onView,
   onEdit,
   onDelete,
   onViewHistory,
   onCreateJob,
 }: QuotationsTableProps) {
+  const getProfileName = (profileId?: string | null) => {
+    if (!profileId) return null;
+    return companyProfiles.find((p) => p.id === profileId)?.name || null;
+  };
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(15);
   const totalPages = Math.ceil(quotations.length / rowsPerPage);
@@ -88,7 +94,7 @@ export function QuotationsTable({
             <TableHead>Quotation ID</TableHead>
             <TableHead>Date</TableHead>
             <TableHead>Client</TableHead>
-            <TableHead className="hidden md:table-cell">Type</TableHead>
+            <TableHead className="hidden md:table-cell">Company Profile</TableHead>
             <TableHead className="hidden md:table-cell">Operator</TableHead>
             <TableHead className="hidden lg:table-cell">JID</TableHead>
             <TableHead className="text-right">Total</TableHead>
@@ -110,7 +116,15 @@ export function QuotationsTable({
                 {format(new Date(q.date), 'dd/MM/yy')}
               </TableCell>
               <TableCell>{q.clientName}</TableCell>
-              <TableCell className="hidden md:table-cell">{q.type}</TableCell>
+              <TableCell className="hidden md:table-cell">
+                {getProfileName(q.companyProfileId) ? (
+                  <Badge variant="outline" className="font-medium">
+                    {getProfileName(q.companyProfileId)}
+                  </Badge>
+                ) : (
+                  <span className="text-muted-foreground">{q.type}</span>
+                )}
+              </TableCell>
               <TableCell className="hidden md:table-cell">{q.operator}</TableCell>
               <TableCell className="hidden lg:table-cell">{q.jid}</TableCell>
               <TableCell className="text-right">

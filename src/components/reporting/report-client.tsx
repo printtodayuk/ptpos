@@ -13,7 +13,6 @@ import type { Transaction } from '@/lib/types';
 import { cn, exportToCsv } from '@/lib/utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { Card, CardContent } from '../ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TransactionsTable } from '../transactions/transactions-table';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -22,10 +21,8 @@ import { useToast } from '@/hooks/use-toast';
 export function ReportClient() {
   const [isPending, startTransition] = useTransition();
   const [isExporting, startExportTransition] = useTransition();
-  const [invoicingTransactions, setInvoicingTransactions] = useState<Transaction[]>([]);
-  const [nonInvoicingTransactions, setNonInvoicingTransactions] = useState<Transaction[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
-  const [activeTab, setActiveTab] = useState('invoicing');
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const [date, setDate] = useState<DateRange | undefined>();
@@ -38,8 +35,7 @@ export function ReportClient() {
         startDate: dateRange?.from?.toISOString(),
         endDate: dateRange?.to?.toISOString(),
       });
-      setInvoicingTransactions(data.filter(t => t.type === 'invoicing'));
-      setNonInvoicingTransactions(data.filter(t => t.type === 'non-invoicing'));
+      setTransactions(data.filter(t => t.type === 'non-invoicing'));
       setHasSearched(true);
     });
   }, []);
@@ -50,11 +46,12 @@ export function ReportClient() {
 
   const handleExport = () => {
     startExportTransition(async () => {
-      const transactionsToExport = await getReportData({
+      const data = await getReportData({
         searchTerm: debouncedSearchTerm,
         startDate: date?.from?.toISOString(),
         endDate: date?.to?.toISOString(),
       });
+      const transactionsToExport = data.filter(t => t.type === 'non-invoicing');
       
       if (!transactionsToExport || transactionsToExport.length === 0) {
         toast({ variant: 'destructive', title: 'Nothing to Export', description: 'No transactions match the current filters.' });
@@ -84,7 +81,7 @@ export function ReportClient() {
     });
   };
 
-  const hasData = invoicingTransactions.length > 0 || nonInvoicingTransactions.length > 0;
+  const hasData = transactions.length > 0;
   
   const onTransactionChecked = () => {
     performSearch(debouncedSearchTerm, date);
@@ -165,26 +162,16 @@ export function ReportClient() {
           )}
 
           {!isPending && hasData && (
-            <Tabs value={activeTab} onValueChange={setActiveTab}>
-              <TabsList className="m-4">
-                <TabsTrigger value="invoicing">Xero ({invoicingTransactions.length})</TabsTrigger>
-                <TabsTrigger value="non-invoicing">PT Till ({nonInvoicingTransactions.length})</TabsTrigger>
-              </TabsList>
-              <TabsContent value="invoicing" className="m-0 p-0">
-                  <TransactionsTable 
-                    transactions={invoicingTransactions}
-                    showAdminControls={false}
-                    onTransactionChecked={onTransactionChecked}
-                  />
-              </TabsContent>
-              <TabsContent value="non-invoicing" className="m-0 p-0">
-                  <TransactionsTable 
-                    transactions={nonInvoicingTransactions}
-                    showAdminControls={false}
-                    onTransactionChecked={onTransactionChecked}
-                   />
-              </TabsContent>
-            </Tabs>
+            <div>
+              <div className="px-4 py-3 border-b flex items-center justify-between">
+                <span className="text-sm font-semibold">PT Till ({transactions.length})</span>
+              </div>
+              <TransactionsTable
+                transactions={transactions}
+                showAdminControls={false}
+                onTransactionChecked={onTransactionChecked}
+              />
+            </div>
           )}
           
           {!isPending && !hasSearched && (

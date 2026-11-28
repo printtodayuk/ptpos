@@ -2,10 +2,11 @@
 'use client';
 import { useState, useTransition, useEffect, useCallback } from 'react';
 import { searchQuotations, deleteQuotation, createJobSheetFromQuotation } from '@/lib/server-actions-quotations';
+import { getCompanyProfiles } from '@/lib/server-actions-invoices';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Loader2, Search } from 'lucide-react';
-import type { Quotation } from '@/lib/types';
+import type { CompanyProfile, Quotation } from '@/lib/types';
 import { useDebounce } from '@/hooks/use-debounce';
 import { QuotationForm } from './quotation-form';
 import { QuotationsTable } from './quotations-table';
@@ -33,6 +34,7 @@ export function SearchQuotations({ onQuotationUpdated }: SearchQuotationsProps) 
   const [quotationToDelete, setQuotationToDelete] = useState<Quotation | null>(null);
   const [quotationToViewHistory, setQuotationToViewHistory] = useState<Quotation | null>(null);
   const [quotationToConvert, setQuotationToConvert] = useState<Quotation | null>(null);
+  const [companyProfiles, setCompanyProfiles] = useState<CompanyProfile[]>([]);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isPinDialogOpen, setIsPinDialogOpen] = useState(false);
@@ -51,6 +53,10 @@ export function SearchQuotations({ onQuotationUpdated }: SearchQuotationsProps) 
   useEffect(() => {
     performSearch(debouncedSearchTerm);
   }, [debouncedSearchTerm, performSearch]);
+
+  useEffect(() => {
+    getCompanyProfiles().then(setCompanyProfiles).catch(() => {});
+  }, []);
 
   const handleEdit = (quotation: Quotation) => {
     setQuotationToEdit(quotation);
@@ -148,8 +154,13 @@ export function SearchQuotations({ onQuotationUpdated }: SearchQuotationsProps) 
 
        <QuotationViewDialog
         quotation={quotationToView}
+        companyProfiles={companyProfiles}
         isOpen={!!quotationToView}
         onClose={() => setQuotationToView(null)}
+        onEmailSent={() => {
+          performSearch(debouncedSearchTerm);
+          onQuotationUpdated();
+        }}
       />
 
        <QuotationHistoryDialog
@@ -211,6 +222,7 @@ export function SearchQuotations({ onQuotationUpdated }: SearchQuotationsProps) 
           ) : (
             <QuotationsTable
               quotations={results}
+              companyProfiles={companyProfiles}
               onEdit={handleEdit}
               onView={handleView}
               onDelete={handleDeleteRequest}

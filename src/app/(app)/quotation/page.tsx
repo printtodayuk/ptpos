@@ -15,7 +15,7 @@ export default function QuotationPage() {
   return (
     <FeatureGuard featureKey="createQuotation">
       <div className="flex flex-col gap-6">
-        <QuotationForm key={`form-${key}`} onQuotationAdded={handleQuotationUpdate} />
+        <QuotationForm onQuotationAdded={handleQuotationUpdate} />
         <SearchQuotations key={`search-${key}`} onQuotationUpdated={handleQuotationUpdate} />
       </div>
     </FeatureGuard>

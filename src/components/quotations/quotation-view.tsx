@@ -1,14 +1,14 @@
-
 'use client';
 
-import type { Quotation } from '@/lib/types';
+import type { CompanyProfile, Quotation } from '@/lib/types';
 import { format } from 'date-fns';
 
 type QuotationViewProps = {
   quotation: Quotation;
+  companyProfile?: CompanyProfile | null;
 };
 
-export function QuotationView({ quotation }: QuotationViewProps) {
+export function QuotationView({ quotation, companyProfile }: QuotationViewProps) {
   if (!quotation) return null;
 
   const quotationTitle = 'Quotation';
@@ -24,22 +24,47 @@ export function QuotationView({ quotation }: QuotationViewProps) {
         {/* Header */}
         <div className="flex justify-between items-start pb-4 border-b-2 border-black">
           <div className="w-1/3">
-            <img 
-              src="https://ssl.prcdn.com/uk/branddemand/T1Q/Logo%20for%20Signature.png?1700078679"
-              alt="Print Today Logo"
-              className="max-h-16 max-w-[200px] w-auto h-auto object-contain block"
-              style={{ maxHeight: '60px', maxWidth: '200px', width: 'auto', height: 'auto', objectFit: 'contain' }}
-              crossOrigin="anonymous"
-            />
+            {companyProfile ? (
+              companyProfile.logoUrl ? (
+                <img
+                  src={companyProfile.logoUrl}
+                  alt={companyProfile.name}
+                  className="max-h-16 max-w-[200px] w-auto h-auto object-contain block"
+                  style={{ maxHeight: '60px', maxWidth: '200px', width: 'auto', height: 'auto', objectFit: 'contain' }}
+                  crossOrigin="anonymous"
+                />
+              ) : (
+                <p className="text-lg font-bold">{companyProfile.name}</p>
+              )
+            ) : (
+              <img 
+                src="https://ssl.prcdn.com/uk/branddemand/T1Q/Logo%20for%20Signature.png?1700078679"
+                alt="Print Today Logo"
+                className="max-h-16 max-w-[200px] w-auto h-auto object-contain block"
+                style={{ maxHeight: '60px', maxWidth: '200px', width: 'auto', height: 'auto', objectFit: 'contain' }}
+                crossOrigin="anonymous"
+              />
+            )}
           </div>
           <div className="w-1/3 text-center">
               <h1 className="text-2xl font-bold">{quotationTitle}</h1>
           </div>
           <div className="w-1/3 text-right text-xs">
-              <p>75 Green Street, London E7 8JF</p>
-              <p>07969559746</p>
-              <p>info@printtodayuk.com</p>
-              <p>www.printtodayuk.com</p>
+            {companyProfile ? (
+              <>
+                <p className="font-bold">{companyProfile.name}</p>
+                <p className="whitespace-pre-wrap">{companyProfile.address}</p>
+                {companyProfile.email && <p>{companyProfile.email}</p>}
+                {companyProfile.website && <p>{companyProfile.website}</p>}
+              </>
+            ) : (
+              <>
+                <p>75 Green Street, London E7 8JF</p>
+                <p>07969559746</p>
+                <p>info@printtodayuk.com</p>
+                <p>www.printtodayuk.com</p>
+              </>
+            )}
           </div>
         </div>
 
@@ -52,7 +77,7 @@ export function QuotationView({ quotation }: QuotationViewProps) {
               <strong>Date:</strong> {format(new Date(quotation.date), 'dd/MM/yyyy')}
           </div>
           <div className="border border-black p-2">
-              <strong>JID:</strong> {quotation.jid}
+              <strong>JID:</strong> {quotation.jid || 'N/A'}
           </div>
           <div className="border border-black p-2">
               <strong>Operator:</strong> {quotation.operator}
@@ -138,11 +163,17 @@ export function QuotationView({ quotation }: QuotationViewProps) {
               <h4 className="font-bold mb-1">Terms:</h4>
               <p>This quotation is valid for 14 days. Prices are based on current costs and may change after the validity period. A 100% deposit is required to confirm the order.</p>
           </div>
-          <div className="mt-4 text-center">
-              <p>Thank you for your business!</p>
-              <p className="text-[10px] pt-1">Powered by Today AI</p>
-              <p className="text-[10px]">Developed by Faz | RemotizedIT</p>
-          </div>
+          {companyProfile?.footerText ? (
+            <div className="mt-4 text-center font-semibold">
+              {companyProfile.footerText}
+            </div>
+          ) : (
+            <div className="mt-4 text-center">
+                <p>Thank you for your business!</p>
+                <p className="text-[10px] pt-1">Powered by Today AI</p>
+                <p className="text-[10px]">Developed by Faz | RemotizedIT</p>
+            </div>
+          )}
       </div>
     </div>
   );
