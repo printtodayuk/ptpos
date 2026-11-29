@@ -45,7 +45,7 @@ const navItems: NavItem[] = [
   { href: '/js-report', icon: FileSpreadsheet, label: 'JS Report', featureKey: 'reports' },
   { href: '/quotation', icon: MessageSquareQuote, label: 'Quotation', featureKey: 'createQuotation' },
   { href: '/quotation-report', icon: FileText, label: 'Quotation Report', featureKey: 'reports' },
-  { href: '/invoice-generator', icon: FileText, label: 'Invoice Generator', featureKey: 'createInvoice' },
+  { href: '/invoice-generator', icon: FileText, label: 'Invoices', featureKey: 'createInvoice' },
   { href: '/non-invoicing', icon: File, label: 'PT Till', featureKey: 'transactions' },
   { href: '/expensed', icon: Receipt, label: 'Expensed', featureKey: 'expenses' },
   { href: '/contact-list', icon: Contact, label: 'Contact List', featureKey: 'manageContacts' },

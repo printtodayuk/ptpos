@@ -3,7 +3,7 @@
 
 import { useState, useTransition, useMemo } from 'react';
 import { format } from 'date-fns';
-import { MoreHorizontal, Eye, Edit, Trash2, CheckCircle, Search, Building2, Filter, X, FileText } from 'lucide-react';
+import { MoreHorizontal, Eye, Edit, Trash2, CheckCircle, Search, Building2, Filter, X, FileText, Truck } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,10 +21,11 @@ type InvoicesTableProps = {
   onEdit: (invoice: Invoice) => void;
   onDelete: (invoice: Invoice) => void;
   onView: (invoice: Invoice) => void;
+  onDeliveryEmail?: (invoice: Invoice) => void;
   onStatusChange: () => void;
 };
 
-export function InvoicesTable({ invoices, companyProfiles, onEdit, onDelete, onView, onStatusChange }: InvoicesTableProps) {
+export function InvoicesTable({ invoices, companyProfiles, onEdit, onDelete, onView, onDeliveryEmail, onStatusChange }: InvoicesTableProps) {
   const { toast } = useToast();
   const [isUpdating, startUpdateTransition] = useTransition();
 
@@ -242,9 +243,21 @@ export function InvoicesTable({ invoices, companyProfiles, onEdit, onDelete, onV
                     {format(new Date(invoice.date), 'dd/MM/yyyy')}
                   </TableCell>
                   <TableCell>
-                    <Badge className={cn('border-transparent font-semibold shadow-none text-xs px-2.5 py-0.5', getStatusClass(invoice.status))}>
-                      {invoice.status}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge className={cn('border-transparent font-semibold shadow-none text-xs px-2.5 py-0.5', getStatusClass(invoice.status))}>
+                        {invoice.status}
+                      </Badge>
+                      {invoice.deliveryStatus === 'Delivered' && (
+                        <Badge variant="outline" className="text-[11px] font-semibold border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                          Delivered
+                        </Badge>
+                      )}
+                      {invoice.deliveryStatus === 'Dispatched' && (
+                        <Badge variant="outline" className="text-[11px] font-semibold border-blue-300 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
+                          Dispatched
+                        </Badge>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="text-right font-black text-sm">
                     <div>£{invoice.totalAmount.toFixed(2)}</div>
@@ -272,14 +285,9 @@ export function InvoicesTable({ invoices, companyProfiles, onEdit, onDelete, onV
                         <DropdownMenuItem onSelect={() => onEdit(invoice)} className="cursor-pointer">
                           <Edit className="mr-2 h-4 w-4 text-amber-500" /> Edit
                         </DropdownMenuItem>
-                        {invoice.status !== 'Paid' && (
-                          <DropdownMenuItem onSelect={() => handleSetStatus(invoice.id!, 'Paid')} disabled={isUpdating} className="cursor-pointer text-emerald-600 focus:text-emerald-600">
-                            <CheckCircle className="mr-2 h-4 w-4" /> Mark as Paid
-                          </DropdownMenuItem>
-                        )}
-                        {invoice.status !== 'Partially Paid' && (
-                          <DropdownMenuItem onSelect={() => handleSetStatus(invoice.id!, 'Partially Paid')} disabled={isUpdating} className="cursor-pointer text-amber-600 focus:text-amber-600">
-                            <CheckCircle className="mr-2 h-4 w-4" /> Mark as Partially Paid
+                        {onDeliveryEmail && (
+                          <DropdownMenuItem onSelect={() => onDeliveryEmail(invoice)} className="cursor-pointer text-emerald-600 focus:text-emerald-600">
+                            <Truck className="mr-2 h-4 w-4" /> Mark Delivered / Dispatched
                           </DropdownMenuItem>
                         )}
                         {invoice.status !== 'Overdue' && (

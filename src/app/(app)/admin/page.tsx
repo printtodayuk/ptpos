@@ -52,6 +52,7 @@ import { updateAppFeatures } from '@/lib/server-actions-features';
 import { AppFeatures } from '@/lib/types';
 import { Settings } from 'lucide-react';
 import { SmtpSettingsCard } from '@/components/admin/smtp-settings-card';
+import { CompanyProfilesCard } from '@/components/admin/company-profiles-card';
 
 const filterablePaymentMethods: ('All' | PaymentMethod)[] = ['All', ...paymentMethods];
 
@@ -445,6 +446,9 @@ export default function AdminPage() {
 
         {/* SMTP Email Settings Section */}
         <SmtpSettingsCard operatorId={operator || undefined} />
+
+        {/* Company Profiles Section */}
+        <CompanyProfilesCard />
 
         {/* Notice Board Management Section */}
         <Card className="border-primary/20 overflow-hidden">

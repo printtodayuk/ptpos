@@ -256,3 +256,155 @@ export function buildQuotationEmailHtml({
     includeBankDetails: false,
   });
 }
+
+export function buildDefaultDeliveryMessage({
+  invoice,
+  companyProfile,
+  deliveryType,
+  trackingNote,
+}: {
+  invoice: Invoice;
+  companyProfile?: CompanyProfile | null;
+  deliveryType: 'Delivered' | 'Dispatched';
+  trackingNote?: string;
+}): string {
+  const companyName = companyProfile?.name || 'Print Today';
+  const refLine = invoice.jobId
+    ? `for Invoice ${invoice.invoiceId} (Job Ref: ${invoice.jobId})`
+    : `for Invoice ${invoice.invoiceId}`;
+  const actionLine =
+    deliveryType === 'Delivered'
+      ? `We are pleased to confirm that your order ${refLine} has been marked as Delivered.`
+      : `We are pleased to confirm that your order ${refLine} has been Dispatched and is on its way to you.`;
+
+  const lines = [
+    `Dear ${invoice.clientName},`,
+    '',
+    actionLine,
+  ];
+
+  if (trackingNote && trackingNote.trim()) {
+    lines.push('', `Delivery / Tracking Details: ${trackingNote.trim()}`);
+  }
+
+  lines.push(
+    '',
+    'If you have any questions or feedback, please reply directly to this email.',
+    '',
+    'Thank you for your business!',
+    companyName
+  );
+
+  return lines.join('\n');
+}
+
+export function buildDeliveryEmailHtml({
+  invoice,
+  companyProfile,
+  deliveryType,
+  customMessage,
+  trackingNote,
+}: {
+  invoice: Invoice;
+  companyProfile?: CompanyProfile | null;
+  deliveryType: 'Delivered' | 'Dispatched';
+  customMessage: string;
+  trackingNote?: string;
+}): string {
+  const companyName = escapeHtml(companyProfile?.name || 'Print Today');
+  const invoiceId = escapeHtml(invoice.invoiceId || '');
+  const statusLabel = deliveryType === 'Delivered' ? 'ORDER DELIVERED' : 'ORDER DISPATCHED';
+  const badgeBg = deliveryType === 'Delivered' ? '#dcfce7' : '#dbeafe';
+  const badgeColor = deliveryType === 'Delivered' ? '#166534' : '#1e40af';
+  const messageHtml = escapeHtml(customMessage.trim()).replace(/\r?\n/g, '<br />');
+
+  const logoHtml = companyProfile?.logoUrl
+    ? `<img src="${escapeHtml(companyProfile.logoUrl)}" alt="${companyName}" style="max-height:48px;max-width:160px;object-fit:contain;display:block;" />`
+    : `<div style="font-size:20px;font-weight:800;color:#111827;letter-spacing:-0.02em;">${companyName}</div>`;
+
+  const contactFooterParts = [
+    companyProfile?.address ? escapeHtml(companyProfile.address).replace(/\r?\n/g, ', ') : '',
+    companyProfile?.email ? escapeHtml(companyProfile.email) : '',
+    companyProfile?.website ? escapeHtml(companyProfile.website) : '',
+  ].filter(Boolean);
+
+  return `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(statusLabel)} - ${invoiceId}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9;padding:28px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background-color:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 4px 12px rgba(15,23,42,0.06);">
+          <tr>
+            <td style="padding:24px 28px;border-bottom:1px solid #e2e8f0;background-color:#ffffff;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td style="vertical-align:middle;">
+                    ${logoHtml}
+                  </td>
+                  <td align="right" style="vertical-align:middle;">
+                    <span style="display:inline-block;padding:6px 12px;border-radius:999px;background-color:${badgeBg};color:${badgeColor};font-size:12px;font-weight:700;letter-spacing:0.03em;">
+                      ${escapeHtml(statusLabel)}
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;">
+              <div style="font-size:14px;line-height:1.65;color:#334155;">
+                ${messageHtml}
+              </div>
+
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:24px;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;">
+                <tr>
+                  <td style="padding:14px 20px;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size:13px;color:#334155;">
+                      <tr>
+                        <td style="padding:4px 0;color:#64748b;">Invoice Reference</td>
+                        <td align="right" style="padding:4px 0;font-weight:600;color:#0f172a;">${invoiceId}</td>
+                      </tr>
+                      ${invoice.jobId ? `
+                      <tr>
+                        <td style="padding:4px 0;color:#64748b;">Job Reference</td>
+                        <td align="right" style="padding:4px 0;font-weight:600;color:#0f172a;">${escapeHtml(invoice.jobId)}</td>
+                      </tr>` : ''}
+                      <tr>
+                        <td style="padding:4px 0;color:#64748b;">Delivery Status</td>
+                        <td align="right" style="padding:4px 0;font-weight:700;color:${badgeColor};">${escapeHtml(deliveryType)}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding:4px 0;color:#64748b;">Update Date</td>
+                        <td align="right" style="padding:4px 0;font-weight:600;color:#0f172a;">${format(new Date(), 'dd MMM yyyy, HH:mm')}</td>
+                      </tr>
+                      ${trackingNote && trackingNote.trim() ? `
+                      <tr>
+                        <td style="padding:4px 0;color:#64748b;">Tracking / Details</td>
+                        <td align="right" style="padding:4px 0;font-weight:600;color:#0f172a;">${escapeHtml(trackingNote.trim())}</td>
+                      </tr>` : ''}
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 28px;background-color:#f8fafc;border-top:1px solid #e2e8f0;text-align:center;">
+              <div style="font-size:12px;font-weight:700;color:#334155;">${companyName}</div>
+              ${contactFooterParts.length > 0 ? `<div style="font-size:11px;color:#64748b;margin-top:4px;">${contactFooterParts.join(' &bull; ')}</div>` : ''}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`.trim();
+}
