@@ -338,17 +338,17 @@ export function ExpenseFormDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-[1440px] w-[96vw] h-[92vh] p-0 flex flex-col overflow-hidden gap-0">
-        <DialogHeader className="px-6 py-4 border-b bg-background shrink-0">
-          <DialogTitle className="flex items-center gap-2 text-lg font-bold">
-            <Receipt className="h-5 w-5 text-indigo-600" />
-            <span>{isEdit ? 'Edit Expense' : 'Add New Expense'}</span>
+      <DialogContent className="max-w-[1440px] w-[96vw] h-[92dvh] p-0 flex flex-col overflow-hidden gap-0">
+        <DialogHeader className="px-4 sm:px-6 py-3 sm:py-4 border-b bg-background shrink-0">
+          <DialogTitle className="flex items-center gap-2 text-base sm:text-lg font-bold pr-8">
+            <Receipt className="h-5 w-5 text-indigo-600 shrink-0" />
+            <span className="truncate">{isEdit ? 'Edit Expense' : 'Add New Expense'}</span>
           </DialogTitle>
         </DialogHeader>
 
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-y-auto lg:overflow-hidden">
           {/* LEFT: Full A4 Format Document Preview */}
-          <div className="lg:col-span-7 bg-slate-200/80 dark:bg-slate-900/70 overflow-auto p-4 sm:p-6 border-b lg:border-b-0 lg:border-r">
+          <div className="lg:col-span-7 bg-slate-200/80 dark:bg-slate-900/70 overflow-auto p-3 sm:p-6 max-h-[42dvh] lg:max-h-none border-b lg:border-b-0 lg:border-r">
             <ExpenseA4Preview
               previewUrl={activePreviewUrl}
               fileName={activePreviewName}
@@ -357,7 +357,7 @@ export function ExpenseFormDialog({
           </div>
 
           {/* RIGHT: Expense Form */}
-          <div className="lg:col-span-5 flex flex-col min-h-0 bg-background overflow-y-auto">
+          <div className="lg:col-span-5 flex flex-col min-h-0 bg-background lg:overflow-y-auto">
             <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5 flex-1 flex flex-col">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Spent Date */}

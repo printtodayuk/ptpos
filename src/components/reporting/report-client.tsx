@@ -17,6 +17,7 @@ import { TransactionsTable } from '../transactions/transactions-table';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { useToast } from '@/hooks/use-toast';
+import { MobileFilterSheet } from '@/components/mobile/mobile-filter-sheet';
 
 export function ReportClient() {
   const [isPending, startTransition] = useTransition();
@@ -90,25 +91,63 @@ export function ReportClient() {
   return (
     <div className="flex flex-col gap-4">
       <Card>
-        <CardContent className="p-4">
-            <div className="flex flex-col sm:flex-row items-center gap-2">
-                <div className="relative w-full">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+        <CardContent className="p-3.5 sm:p-4">
+            <div className="flex items-center gap-2 min-w-0">
+                <div className="relative flex-1 min-w-0">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                         type="text"
-                        placeholder="Search by TID, JID, client name..."
+                        placeholder="Search TID, JID, client..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full pl-10"
+                        className="w-full pl-9 min-h-[44px] md:h-10 rounded-xl"
                     />
                 </div>
+
+                <MobileFilterSheet
+                  title="Filter Transactions"
+                  activeCount={date?.from ? 1 : 0}
+                  onClear={() => setDate(undefined)}
+                >
+                  <div className="space-y-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Date Range</span>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            'w-full justify-start text-left font-normal min-h-[44px] rounded-xl',
+                            !date && 'text-muted-foreground'
+                          )}
+                        >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {date?.from ? (
+                            date.to ? `${format(date.from, 'dd/MM/yyyy')} - ${format(date.to, 'dd/MM/yyyy')}` : format(date.from, 'dd/MM/yyyy')
+                          ) : (
+                            <span>Pick a date range</span>
+                          )}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="center">
+                        <Calendar initialFocus mode="range" defaultMonth={date?.from} selected={date} onSelect={setDate} numberOfMonths={1} />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                  {hasData && (
+                    <Button onClick={handleExport} disabled={isExporting} variant="outline" className="w-full min-h-[44px] rounded-xl">
+                      {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+                      Export CSV
+                    </Button>
+                  )}
+                </MobileFilterSheet>
+
                  <Popover>
                     <PopoverTrigger asChild>
                         <Button
                         id="date"
                         variant={"outline"}
                         className={cn(
-                            "w-full sm:w-[300px] justify-start text-left font-normal",
+                            "hidden md:inline-flex w-[280px] justify-start text-left font-normal shrink-0",
                             !date && "text-muted-foreground"
                         )}
                         >
@@ -139,7 +178,7 @@ export function ReportClient() {
                     </PopoverContent>
                 </Popover>
                 {hasData && (
-                    <Button onClick={handleExport} disabled={isExporting} variant="outline" className="w-full sm:w-auto flex-shrink-0">
+                    <Button onClick={handleExport} disabled={isExporting} variant="outline" className="hidden md:inline-flex flex-shrink-0">
                         {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
                         Export CSV
                     </Button>

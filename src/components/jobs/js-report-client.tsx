@@ -34,6 +34,8 @@ import { PaymentDialog } from './payment-dialog';
 import { ReceiptDialog } from '../transactions/receipt-dialog';
 import { Label } from '../ui/label';
 import { JobSheetHistoryDialog } from './job-sheet-history-dialog';
+import { MobileFilterSheet } from '@/components/mobile/mobile-filter-sheet';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { JobSheetPrintDialog } from './job-sheet-print-dialog';
 import { DeliveryNoteDialog } from './delivery-note-dialog';
 
@@ -340,19 +342,78 @@ export function JsReportClient() {
       </Dialog>
       
       <Card>
-        <CardContent className="p-4 space-y-4">
-          <div className="flex flex-col sm:flex-row items-center gap-2">
-            <div className="relative w-full">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+        <CardContent className="p-3.5 sm:p-4 space-y-4">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="relative flex-1 min-w-0">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 type="text"
-                placeholder="Search by Job ID, client name, or description..."
+                placeholder="Search Job ID, client, description..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10"
+                className="w-full pl-9 min-h-[44px] md:h-10 rounded-xl"
               />
             </div>
-            <Button onClick={handleExport} disabled={isExporting} variant="outline" className="w-full sm:w-auto">
+
+            <MobileFilterSheet
+              title="Filter Job Sheets"
+              activeCount={
+                (operatorFilter !== 'all' ? 1 : 0) +
+                (jobStatusFilter !== 'all' ? 1 : 0) +
+                (paymentStatusFilter !== 'all' ? 1 : 0)
+              }
+              onClear={() => {
+                setOperatorFilter('all');
+                setJobStatusFilter('all');
+                setPaymentStatusFilter('all');
+              }}
+            >
+              <div className="space-y-2">
+                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Operator</Label>
+                <Select value={operatorFilter} onValueChange={(v) => setOperatorFilter(v as Operator | 'all')}>
+                  <SelectTrigger className="min-h-[44px] rounded-xl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {operatorFilters.map((op) => (
+                      <SelectItem key={op} value={op}>{op}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Job Status</Label>
+                <Select value={jobStatusFilter} onValueChange={(v) => setJobStatusFilter(v as JobSheetStatus | 'all')}>
+                  <SelectTrigger className="min-h-[44px] rounded-xl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {jobStatusFilters.map((status) => (
+                      <SelectItem key={status} value={status}>{status}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Payment Status</Label>
+                <Select value={paymentStatusFilter} onValueChange={(v) => setPaymentStatusFilter(v as PaymentStatus | 'all')}>
+                  <SelectTrigger className="min-h-[44px] rounded-xl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {paymentStatusFilters.map((status) => (
+                      <SelectItem key={status} value={status}>{status}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button onClick={handleExport} disabled={isExporting} variant="outline" className="w-full min-h-[44px] rounded-xl">
+                {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+                Export as CSV
+              </Button>
+            </MobileFilterSheet>
+
+            <Button onClick={handleExport} disabled={isExporting} variant="outline" className="hidden md:inline-flex shrink-0">
               {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
               Export as CSV
             </Button>
@@ -366,12 +427,13 @@ export function JsReportClient() {
               variant="outline"
               size="icon"
               title="Refresh job sheets"
+              className="min-h-[44px] min-w-[44px] md:h-10 md:w-10 shrink-0 rounded-xl"
             >
               <RefreshCw className={`h-4 w-4 ${isSearching ? 'animate-spin' : ''}`} />
             </Button>
           </div>
           
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="hidden md:flex flex-wrap items-center gap-4">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                   <Button variant="outline" className="w-full sm:w-auto">

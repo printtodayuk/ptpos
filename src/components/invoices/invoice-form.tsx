@@ -406,12 +406,12 @@ export function InvoiceForm({ companyProfiles, invoiceToEdit, jobSheetToInvoice,
             </div>
 
             {/* Line Items Card - Light Purple Theme */}
-            <div className="space-y-4 bg-purple-50/40 dark:bg-purple-950/20 p-5 rounded-2xl border border-purple-200/80 dark:border-purple-800/40 shadow-sm">
+            <div className="space-y-4 bg-purple-50/40 dark:bg-purple-950/20 p-4 sm:p-5 rounded-2xl border border-purple-200/80 dark:border-purple-800/40 shadow-sm">
                 <div className="flex items-center gap-2 border-b border-purple-200/60 pb-3 text-purple-950 dark:text-purple-100 font-extrabold text-sm">
                   <Package className="h-4 w-4 text-purple-600" />
                   <span>Invoice Line Items</span>
                 </div>
-                 <div className="grid grid-cols-12 gap-2 items-center bg-purple-100/80 dark:bg-purple-900/50 p-2.5 rounded-xl border border-purple-200/70 text-purple-950 dark:text-purple-200 font-extrabold text-xs uppercase tracking-wider">
+                 <div className="hidden md:grid grid-cols-12 gap-2 items-center bg-purple-100/80 dark:bg-purple-900/50 p-2.5 rounded-xl border border-purple-200/70 text-purple-950 dark:text-purple-200 font-extrabold text-xs uppercase tracking-wider">
                     <div className="col-span-6">Description</div>
                     <div className="col-span-2 text-center">Quantity</div>
                     <div className="col-span-2 text-right">Price (£)</div>
@@ -419,19 +419,29 @@ export function InvoiceForm({ companyProfiles, invoiceToEdit, jobSheetToInvoice,
                     <div className="col-span-1"></div>
                 </div>
                 {fields.map((field, index) => (
-                    <div key={field.id} className="grid grid-cols-12 gap-2.5 items-start bg-white/90 dark:bg-slate-900/90 p-3 rounded-2xl border border-purple-200/60 dark:border-purple-800/60 hover:border-purple-400 transition-all duration-200 shadow-sm">
-                        <Textarea className="col-span-6 min-h-[42px] rounded-xl text-sm" {...form.register(`items.${index}.description`)} placeholder="Item description"/>
-                        <Input className="col-span-2 text-center rounded-xl h-11 font-bold" type="number" {...form.register(`items.${index}.quantity`, { valueAsNumber: true })} placeholder="1"/>
-                        <Input className="col-span-2 text-right rounded-xl h-11 font-bold" type="number" step="0.01" {...form.register(`items.${index}.price`, { valueAsNumber: true })} placeholder="0.00"/>
-                        <div className="col-span-1 flex items-center justify-center h-11">
+                    <div key={field.id} className="grid grid-cols-4 md:grid-cols-12 gap-2.5 items-end md:items-start bg-white/90 dark:bg-slate-900/90 p-3 rounded-2xl border border-purple-200/60 dark:border-purple-800/60 hover:border-purple-400 transition-all duration-200 shadow-sm">
+                        <div className="col-span-4 md:col-span-6 space-y-1">
+                            <span className="md:hidden text-[11px] font-bold uppercase text-muted-foreground">Description</span>
+                            <Textarea className="min-h-[44px] rounded-xl text-sm" {...form.register(`items.${index}.description`)} placeholder="Item description"/>
+                        </div>
+                        <div className="col-span-1 md:col-span-2 space-y-1">
+                            <span className="md:hidden text-[11px] font-bold uppercase text-muted-foreground block text-center">Qty</span>
+                            <Input className="text-center rounded-xl min-h-[44px] font-bold" type="number" {...form.register(`items.${index}.quantity`, { valueAsNumber: true })} placeholder="1"/>
+                        </div>
+                        <div className="col-span-1 md:col-span-2 space-y-1">
+                            <span className="md:hidden text-[11px] font-bold uppercase text-muted-foreground block text-right">Price</span>
+                            <Input className="text-right rounded-xl min-h-[44px] font-bold" type="number" step="0.01" {...form.register(`items.${index}.price`, { valueAsNumber: true })} placeholder="0.00"/>
+                        </div>
+                        <div className="col-span-1 flex flex-col md:flex-row items-center justify-center min-h-[44px]">
+                            <span className="md:hidden text-[10px] font-bold uppercase text-muted-foreground mb-1">VAT</span>
                             <Controller
                                 control={form.control}
                                 name={`items.${index}.vatApplied`}
                                 render={({ field: { value, onChange } }) => ( <Checkbox checked={value} onCheckedChange={onChange} className="h-5 w-5 rounded-md"/> )}
                             />
                         </div>
-                        <div className="col-span-1 flex items-center justify-center h-11">
-                            <Button type="button" variant="destructive" size="icon" onClick={() => fields.length > 1 && remove(index)} disabled={fields.length <= 1} className="rounded-xl h-9 w-9">
+                        <div className="col-span-1 flex items-center justify-center min-h-[44px]">
+                            <Button type="button" variant="destructive" size="icon" onClick={() => fields.length > 1 && remove(index)} disabled={fields.length <= 1} className="rounded-xl min-h-[44px] min-w-[44px] md:h-9 md:w-9 md:min-h-0 md:min-w-0">
                                 <Trash2 className="h-4 w-4" />
                             </Button>
                         </div>

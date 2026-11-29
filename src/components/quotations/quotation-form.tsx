@@ -370,8 +370,8 @@ export function QuotationForm({ onQuotationAdded, quotationToEdit }: QuotationFo
                         </div>
                         <CardTitle className="text-base font-black tracking-tight text-purple-950 dark:text-purple-100">Quotation Line Items</CardTitle>
                     </CardHeader>
-                    <CardContent className="space-y-4 p-6">
-                         <div className="grid grid-cols-12 gap-2 items-center bg-purple-100/80 dark:bg-purple-900/50 p-2.5 rounded-xl border border-purple-200/70 text-purple-950 dark:text-purple-200 font-extrabold text-xs uppercase tracking-wider">
+                    <CardContent className="space-y-4 p-4 sm:p-6">
+                         <div className="hidden md:grid grid-cols-12 gap-2 items-center bg-purple-100/80 dark:bg-purple-900/50 p-2.5 rounded-xl border border-purple-200/70 text-purple-950 dark:text-purple-200 font-extrabold text-xs uppercase tracking-wider">
                             <div className="col-span-6">Description</div>
                             <div className="col-span-2 text-center">Qty</div>
                             <div className="col-span-2 text-right">Price (£)</div>
@@ -380,25 +380,29 @@ export function QuotationForm({ onQuotationAdded, quotationToEdit }: QuotationFo
                         </div>
 
                         {fields.map((field, index) => (
-                        <div key={field.id} className="grid grid-cols-12 gap-2.5 items-start bg-white/90 dark:bg-slate-900/90 p-3 rounded-2xl border border-purple-200/60 dark:border-purple-800/60 hover:border-purple-400 transition-all duration-200 shadow-sm">
-                            <div className="col-span-6">
-                                <Textarea {...form.register(`jobItems.${index}.description`)} placeholder="Item description & specification" className="min-h-[42px] rounded-xl text-sm" disabled={isLocked}/>
+                        <div key={field.id} className="grid grid-cols-4 md:grid-cols-12 gap-2.5 items-end md:items-start bg-white/90 dark:bg-slate-900/90 p-3 rounded-2xl border border-purple-200/60 dark:border-purple-800/60 hover:border-purple-400 transition-all duration-200 shadow-sm">
+                            <div className="col-span-4 md:col-span-6 space-y-1">
+                                <span className="md:hidden text-[11px] font-bold uppercase text-muted-foreground">Description</span>
+                                <Textarea {...form.register(`jobItems.${index}.description`)} placeholder="Item description & specification" className="min-h-[44px] rounded-xl text-sm" disabled={isLocked}/>
                             </div>
-                            <div className="col-span-2">
-                                <Input type="number" {...form.register(`jobItems.${index}.quantity`, { valueAsNumber: true })} placeholder="Qty" disabled={isLocked} className="text-center rounded-xl h-11 font-bold" />
+                            <div className="col-span-1 md:col-span-2 space-y-1">
+                                <span className="md:hidden text-[11px] font-bold uppercase text-muted-foreground block text-center">Qty</span>
+                                <Input type="number" {...form.register(`jobItems.${index}.quantity`, { valueAsNumber: true })} placeholder="Qty" disabled={isLocked} className="text-center rounded-xl min-h-[44px] font-bold" />
                             </div>
-                            <div className="col-span-2">
-                                <Input type="number" step="0.01" {...form.register(`jobItems.${index}.price`, { valueAsNumber: true })} placeholder="0.00" disabled={isLocked} className="text-right rounded-xl h-11 font-bold" />
+                            <div className="col-span-1 md:col-span-2 space-y-1">
+                                <span className="md:hidden text-[11px] font-bold uppercase text-muted-foreground block text-right">Price</span>
+                                <Input type="number" step="0.01" {...form.register(`jobItems.${index}.price`, { valueAsNumber: true })} placeholder="0.00" disabled={isLocked} className="text-right rounded-xl min-h-[44px] font-bold" />
                             </div>
-                            <div className="col-span-1 flex items-center justify-center h-11">
+                            <div className="col-span-1 flex flex-col md:flex-row items-center justify-center min-h-[44px]">
+                                <span className="md:hidden text-[10px] font-bold uppercase text-muted-foreground mb-1">VAT</span>
                                 <Controller
                                     control={form.control}
                                     name={`jobItems.${index}.vatApplied`}
                                     render={({ field: { value, onChange } }) => (<Checkbox checked={value} onCheckedChange={onChange} disabled={isLocked} className="h-5 w-5 rounded-md"/>)}
                                 />
                             </div>
-                            <div className="col-span-1 flex items-center justify-center h-11">
-                                <Button type="button" variant="destructive" size="icon" onClick={() => fields.length > 1 && remove(index)} disabled={fields.length <= 1 || isLocked} className="rounded-xl h-9 w-9">
+                            <div className="col-span-1 flex items-center justify-center min-h-[44px]">
+                                <Button type="button" variant="destructive" size="icon" onClick={() => fields.length > 1 && remove(index)} disabled={fields.length <= 1 || isLocked} className="rounded-xl min-h-[44px] min-w-[44px] md:h-9 md:w-9 md:min-h-0 md:min-w-0">
                                     <Trash2 className="h-4 w-4" />
                                 </Button>
                             </div>

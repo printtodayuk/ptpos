@@ -493,7 +493,83 @@ export function TillLogsSection({ selectedDate, transactions, isLoading, onRefre
                       No transactions recorded under {config.name} for this date.
                     </div>
                   ) : (
-                    <div className="overflow-x-auto">
+                    <>
+                    {/* Mobile Cards View */}
+                    <div className="md:hidden p-3 space-y-3">
+                      {secTxs.map((t) => {
+                        const timeStr = t.date ? format(new Date(t.date), 'HH:mm') : '--:--';
+                        const qty = Number(t.quantity) > 0 ? Number(t.quantity) : 1;
+                        const total = Number(t.paidAmount) || Number(t.totalAmount) || 0;
+                        const hasJid = Boolean(t.jid && t.jid.trim());
+
+                        return (
+                          <div key={t.id} className="rounded-2xl border bg-background p-3.5 shadow-sm space-y-2.5 overflow-hidden">
+                            <div className="flex items-start justify-between gap-2 min-w-0">
+                              <div className="min-w-0 space-y-0.5">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-mono text-xs text-slate-500 font-semibold">{timeStr}</span>
+                                  <Badge variant="secondary" className="font-mono text-[10px] px-1.5">{t.operator || 'PT'}</Badge>
+                                  {t.vatApplied && (
+                                    <Badge className="bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 text-[10px] px-1.5 font-bold shadow-none">
+                                      +20% VAT
+                                    </Badge>
+                                  )}
+                                </div>
+                                <p className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
+                                  {t.clientName || 'Walking Client'}
+                                </p>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <span className="text-[11px] text-slate-400 block">Qty {qty}</span>
+                                <span className="font-black text-base text-slate-950 dark:text-white">£{total.toFixed(2)}</span>
+                              </div>
+                            </div>
+
+                            <p className="text-xs text-slate-700 dark:text-slate-300 break-words bg-slate-50 dark:bg-slate-800/40 rounded-xl p-2.5">
+                              {t.jobDescription || '--'}
+                            </p>
+
+                            <div className="flex items-center gap-2 pt-0.5">
+                              {hasJid ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleViewExistingJid(t.jid!)}
+                                  className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 font-black text-xs px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white transition-colors shadow-sm"
+                                >
+                                  <span>{t.jid}</span>
+                                  <ExternalLink className="h-3.5 w-3.5" />
+                                </button>
+                              ) : (
+                                <div className="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-xl border border-amber-300 bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 text-xs font-bold">
+                                  Pending JID
+                                </div>
+                              )}
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={() => setReceiptTransaction(t)}
+                                className="min-h-[44px] min-w-[44px] rounded-xl shrink-0"
+                                title="Print Receipt"
+                              >
+                                <Printer className="h-4 w-4 text-indigo-600" />
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={() => setTransactionToDelete(t)}
+                                className="min-h-[44px] min-w-[44px] rounded-xl text-rose-600 shrink-0"
+                                title="Delete"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop Section Table */}
+                    <div className="hidden md:block overflow-x-auto">
                       <Table>
                         <TableHeader>
                           <TableRow className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-[11px] font-bold uppercase text-slate-400">
@@ -601,6 +677,7 @@ export function TillLogsSection({ selectedDate, transactions, isLoading, onRefre
                         </TableBody>
                       </Table>
                     </div>
+                    </>
                   )}
                 </CardContent>
               </Card>

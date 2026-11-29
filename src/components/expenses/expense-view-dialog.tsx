@@ -40,26 +40,26 @@ export function ExpenseViewDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-[1440px] w-[96vw] h-[92vh] p-0 flex flex-col overflow-hidden gap-0">
-        <DialogHeader className="px-6 py-4 border-b bg-background shrink-0 flex flex-row items-center justify-between space-y-0">
-          <div className="flex items-center gap-3 flex-wrap">
+      <DialogContent className="max-w-[1440px] w-[96vw] h-[92dvh] p-0 flex flex-col overflow-hidden gap-0">
+        <DialogHeader className="px-4 sm:px-6 py-3 sm:py-4 border-b bg-background shrink-0 flex flex-row items-center justify-between space-y-0">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap pr-8 min-w-0">
             {expense.exId && (
-              <Badge variant="outline" className="font-mono font-bold">
+              <Badge variant="outline" className="font-mono font-bold shrink-0">
                 {expense.exId}
               </Badge>
             )}
-            <DialogTitle className="text-lg font-bold">
+            <DialogTitle className="text-base sm:text-lg font-bold truncate">
               Expense Details — {expense.reference}
             </DialogTitle>
-            <Badge variant="secondary" className="font-semibold">
+            <Badge variant="secondary" className="font-semibold shrink-0">
               {expense.companyName}
             </Badge>
           </div>
         </DialogHeader>
 
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-y-auto lg:overflow-hidden">
           {/* LEFT: Full A4 Attachment Preview */}
-          <div className="lg:col-span-7 bg-slate-200/80 dark:bg-slate-900/70 overflow-auto p-4 sm:p-6 border-b lg:border-b-0 lg:border-r">
+          <div className="lg:col-span-7 bg-slate-200/80 dark:bg-slate-900/70 overflow-auto p-3 sm:p-6 max-h-[42dvh] lg:max-h-none border-b lg:border-b-0 lg:border-r">
             <ExpenseA4Preview
               previewUrl={expense.attachmentUrl}
               fileName={expense.attachmentName}
@@ -69,7 +69,7 @@ export function ExpenseViewDialog({
           </div>
 
           {/* RIGHT: Expense Details Breakdown */}
-          <div className="lg:col-span-5 flex flex-col min-h-0 bg-background overflow-y-auto p-6 space-y-6">
+          <div className="lg:col-span-5 flex flex-col min-h-0 bg-background lg:overflow-y-auto p-4 sm:p-6 space-y-6">
             <div className="rounded-2xl border bg-muted/20 p-5 space-y-4">
               <div className="flex items-center justify-between border-b pb-3">
                 <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">

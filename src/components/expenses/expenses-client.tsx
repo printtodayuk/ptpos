@@ -45,6 +45,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { SimplePagination } from '@/components/ui/pagination';
+import { MobileFilterSheet } from '@/components/mobile/mobile-filter-sheet';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { getCompanyProfiles } from '@/lib/server-actions-invoices';
@@ -259,6 +260,7 @@ export function ExpensesClient() {
   };
 
   const hasFilters = Boolean(searchTerm.trim() || dateRange?.from || selectedCompanyId !== 'all');
+  const mobileFilterCount = (selectedCompanyId !== 'all' ? 1 : 0) + (dateRange?.from ? 1 : 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -328,10 +330,130 @@ export function ExpensesClient() {
 
       {/* Filter & Export Toolbar */}
       <Card>
-        <CardContent className="p-4 space-y-3">
-          {/* Quick Company Filter Pills */}
+        <CardContent className="p-3.5 sm:p-4 space-y-3">
+          {/* Mobile Search + Filter Drawer + Add/Refresh */}
+          <div className="flex md:hidden items-center gap-2 min-w-0">
+            <div className="relative flex-1 min-w-0">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={searchTerm}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setCurrentPage(1);
+                }}
+                placeholder="Search ExID, ref, notes..."
+                className="pl-9 rounded-xl min-h-[44px] w-full"
+              />
+            </div>
+
+            <MobileFilterSheet
+              title="Filter Expenses"
+              activeCount={mobileFilterCount}
+              onClear={() => {
+                setSelectedCompanyId('all');
+                setDateRange(undefined);
+                setCurrentPage(1);
+              }}
+            >
+              {companyProfiles.length > 0 && (
+                <div className="space-y-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Company</span>
+                  <div className="grid grid-cols-1 gap-2">
+                    <Button
+                      type="button"
+                      variant={selectedCompanyId === 'all' ? 'default' : 'outline'}
+                      onClick={() => {
+                        setSelectedCompanyId('all');
+                        setCurrentPage(1);
+                      }}
+                      className="min-h-[44px] rounded-xl justify-between"
+                    >
+                      <span>All Companies</span>
+                      <Badge variant="secondary">{dateAndSearchFiltered.length}</Badge>
+                    </Button>
+                    {companySummaries.map(({ profile, count }) => (
+                      <Button
+                        key={profile.id}
+                        type="button"
+                        variant={selectedCompanyId === profile.id ? 'default' : 'outline'}
+                        onClick={() => {
+                          setSelectedCompanyId(profile.id!);
+                          setCurrentPage(1);
+                        }}
+                        className="min-h-[44px] rounded-xl justify-between"
+                      >
+                        <span className="truncate">{profile.name}</span>
+                        <Badge variant="secondary">{count}</Badge>
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Date Range</span>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className={cn(
+                        'w-full justify-start text-left font-normal rounded-xl min-h-[44px]',
+                        !dateRange && 'text-muted-foreground'
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4 text-indigo-600" />
+                      {dateRange?.from ? (
+                        dateRange.to
+                          ? `${format(dateRange.from, 'dd/MM/yyyy')} - ${format(dateRange.to, 'dd/MM/yyyy')}`
+                          : format(dateRange.from, 'dd/MM/yyyy')
+                      ) : (
+                        <span>Pick Date Range</span>
+                      )}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="center">
+                    <Calendar
+                      initialFocus
+                      mode="range"
+                      defaultMonth={dateRange?.from}
+                      selected={dateRange}
+                      onSelect={(range) => {
+                        setDateRange(range);
+                        setCurrentPage(1);
+                      }}
+                      numberOfMonths={1}
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleExportExcel}
+                disabled={visibleExpenses.length === 0}
+                className="w-full min-h-[44px] rounded-xl font-semibold border-emerald-300 text-emerald-700"
+              >
+                <FileSpreadsheet className="mr-2 h-4 w-4" />
+                Export Excel (.xlsx)
+              </Button>
+            </MobileFilterSheet>
+
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={loadData}
+              disabled={isLoading}
+              className="rounded-xl min-h-[44px] min-w-[44px] shrink-0"
+              title="Refresh expenses"
+            >
+              <RefreshCw className={cn('h-4 w-4', isLoading && 'animate-spin')} />
+            </Button>
+          </div>
+
+          {/* Desktop Quick Company Filter Pills */}
           {companyProfiles.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 pb-1">
+            <div className="hidden md:flex flex-wrap items-center gap-2 pb-1">
               <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground mr-1">
                 Company:
               </span>
@@ -365,7 +487,8 @@ export function ExpensesClient() {
             </div>
           )}
 
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+          {/* Desktop Search, Date & Export Row */}
+          <div className="hidden md:flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
@@ -507,7 +630,97 @@ export function ExpensesClient() {
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                {/* Mobile Cards View */}
+                <div className="md:hidden p-3 space-y-3">
+                  {paginatedExpenses.map((exp) => (
+                    <div
+                      key={exp.id}
+                      className="rounded-2xl border bg-background p-4 shadow-sm space-y-3 overflow-hidden"
+                    >
+                      <div className="flex items-start justify-between gap-2 min-w-0">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70">
+                              {exp.exId || '—'}
+                            </span>
+                            <span className="text-xs text-muted-foreground font-medium">
+                              {format(new Date(exp.spentDate), 'dd/MM/yyyy')}
+                            </span>
+                          </div>
+                          <p className="font-bold text-sm text-foreground break-words">{exp.reference}</p>
+                          {exp.notes && (
+                            <p className="text-xs text-muted-foreground break-words">{exp.notes}</p>
+                          )}
+                        </div>
+                        <Badge variant="secondary" className="text-xs font-medium shrink-0 max-w-[130px] truncate">
+                          {exp.companyName}
+                        </Badge>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/40 p-2.5 text-xs">
+                        <div>
+                          <span className="text-muted-foreground block">Net</span>
+                          <span className="font-semibold">£{Number(exp.netAmount || 0).toFixed(2)}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground block">VAT</span>
+                          <span className="font-semibold">£{Number(exp.vatAmount || 0).toFixed(2)}</span>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-muted-foreground block">Total</span>
+                          <span className="font-black text-sm">£{Number(exp.totalAmount || 0).toFixed(2)}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-1">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setExpenseToView(exp)}
+                          className="flex-1 min-h-[44px] rounded-xl text-xs font-semibold"
+                        >
+                          {exp.attachmentUrl ? (
+                            <>
+                              <Paperclip className="mr-1.5 h-4 w-4 text-indigo-600" />
+                              View &amp; Preview Doc
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="mr-1.5 h-4 w-4 text-indigo-600" />
+                              View Details
+                            </>
+                          )}
+                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="outline" size="icon" className="min-h-[44px] min-w-[44px] rounded-xl shrink-0">
+                              <MoreHorizontal className="h-4 w-4" />
+                              <span className="sr-only">Actions</span>
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="rounded-xl shadow-lg border-border">
+                            <DropdownMenuItem onSelect={() => setExpenseToView(exp)} className="min-h-[40px] cursor-pointer">
+                              <Eye className="mr-2 h-4 w-4 text-indigo-500" /> View
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => handleOpenEdit(exp)} className="min-h-[40px] cursor-pointer">
+                              <Edit className="mr-2 h-4 w-4 text-amber-500" /> Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              onSelect={() => setExpenseToDelete(exp)}
+                              className="min-h-[40px] cursor-pointer text-destructive focus:text-destructive"
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" /> Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Table View */}
+                <div className="hidden md:block overflow-x-auto">
                   <Table>
                     <TableHeader className="bg-muted/20">
                       <TableRow>

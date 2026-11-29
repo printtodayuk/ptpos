@@ -177,6 +177,7 @@ const SimplePagination = ({
                 size="sm"
                 onClick={() => onPageChange(Math.max(1, currentPage - 1))}
                 disabled={currentPage <= 1}
+                className="min-h-[44px] md:min-h-0 px-3"
             >
                 <ChevronLeft className="h-4 w-4 mr-1" />
                 Previous
@@ -196,7 +197,7 @@ const SimplePagination = ({
                     handlePageSubmit(e);
                   }
                 }}
-                className="w-16 h-8 text-center px-1"
+                className="w-16 min-h-[44px] md:min-h-0 md:h-8 text-center px-1"
               />
               <span>of {totalPages}</span>
             </div>
@@ -206,6 +207,7 @@ const SimplePagination = ({
                 size="sm"
                 onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
                 disabled={currentPage >= totalPages}
+                className="min-h-[44px] md:min-h-0 px-3"
             >
                 Next
                 <ChevronRight className="h-4 w-4 ml-1" />

@@ -78,7 +78,71 @@ export function TasksTable({ tasks, onEdit, onDelete, onStatusChange, onViewTask
 
     return (
         <>
-            <div className="border rounded-lg">
+            {/* Mobile Tasks Cards */}
+            <div className="md:hidden space-y-3">
+                {paginatedTasks.map(task => (
+                    <div key={task.id} className="rounded-2xl border bg-card p-4 shadow-sm space-y-3 overflow-hidden">
+                        <div className="flex items-start justify-between gap-2 min-w-0">
+                            <div className="min-w-0 space-y-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <Badge variant="secondary" className="font-mono font-bold">{task.taskId}</Badge>
+                                    <span className="text-xs text-muted-foreground">{format(new Date(task.createdAt), 'dd/MM/yy')}</span>
+                                </div>
+                                <p className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 truncate">{task.type}</p>
+                            </div>
+                            <Badge className={cn('text-white border-transparent shrink-0', getStatusClass(task.status))}>
+                                {task.status}
+                            </Badge>
+                        </div>
+
+                        <p className="text-sm text-foreground break-words">{task.details}</p>
+
+                        <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/40 p-2.5 text-xs">
+                            <div className="min-w-0">
+                                <span className="text-muted-foreground block">Assigned</span>
+                                <span className="font-semibold truncate block">{task.createdBy} &rarr; {task.assignedTo}</span>
+                            </div>
+                            <div className="text-right">
+                                <span className="text-muted-foreground block">Due</span>
+                                <span className="font-semibold">{task.completionDate ? format(new Date(task.completionDate), 'dd/MM/yy') : 'N/A'}</span>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                            <Button variant="outline" onClick={() => onViewTask(task)} className="flex-1 min-h-[44px] rounded-xl text-xs font-semibold">
+                                <Eye className="mr-1.5 h-4 w-4" /> View / Add Note
+                            </Button>
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button variant="outline" size="icon" disabled={isUpdating} className="min-h-[44px] min-w-[44px] rounded-xl shrink-0">
+                                        {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    <DropdownMenuSub>
+                                        <DropdownMenuSubTrigger className="min-h-[40px]">Move to</DropdownMenuSubTrigger>
+                                        <DropdownMenuSubContent>
+                                            <DropdownMenuRadioGroup value={task.status} onValueChange={(value) => handleStatusChange(task, value as TaskStatus)}>
+                                                {taskStatus.map(s => (
+                                                    <DropdownMenuRadioItem key={s} value={s} className="min-h-[38px]">
+                                                        {s}
+                                                    </DropdownMenuRadioItem>
+                                                ))}
+                                            </DropdownMenuRadioGroup>
+                                        </DropdownMenuSubContent>
+                                    </DropdownMenuSub>
+                                    <DropdownMenuItem onSelect={() => onEdit(task)} className="min-h-[40px]"><Edit className="mr-2 h-4 w-4" />Edit Task</DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem onSelect={() => onDelete(task)} className="min-h-[40px] text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+                    </div>
+                ))}
+            </div>
+
+            {/* Desktop Tasks Table */}
+            <div className="hidden md:block border rounded-lg">
                 <Table>
                     <TableHeader>
                         <TableRow>

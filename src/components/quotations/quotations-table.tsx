@@ -87,7 +87,94 @@ export function QuotationsTable({
         onRowsPerPageChange={setRowsPerPage}
         className="pb-4 pt-0"
     />
-    <div className="rounded-lg border-t">
+
+    {/* Mobile Cards View */}
+    <div className="md:hidden space-y-3">
+      {paginatedQuotations.map((q) => {
+        const isLocked = !!q.jid;
+        const profileName = getProfileName(q.companyProfileId);
+        return (
+          <div
+            key={q.id}
+            className="rounded-2xl border bg-card p-4 shadow-sm space-y-3 overflow-hidden"
+          >
+            <div className="flex items-start justify-between gap-2 min-w-0">
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Badge variant="secondary" className="font-mono font-bold">{q.quotationId}</Badge>
+                  <span className="text-xs text-muted-foreground font-medium">
+                    {format(new Date(q.date), 'dd/MM/yyyy')}
+                  </span>
+                </div>
+                <p className="font-bold text-sm text-foreground truncate">{q.clientName}</p>
+                {q.companyName && (
+                  <p className="text-xs text-muted-foreground truncate">{q.companyName}</p>
+                )}
+              </div>
+              <Badge className={cn('border-transparent text-xs shrink-0', getStatusClass(q.status))}>
+                {q.status}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/40 p-2.5 text-xs">
+              <div className="min-w-0">
+                <span className="text-muted-foreground block">Company</span>
+                <span className="font-semibold truncate block">{profileName || q.type}</span>
+              </div>
+              <div className="min-w-0">
+                <span className="text-muted-foreground block">Op / JID</span>
+                <span className="font-semibold truncate block">{q.jid || q.operator}</span>
+              </div>
+              <div className="text-right">
+                <span className="text-muted-foreground block">Total</span>
+                <span className="font-black text-sm">£{q.totalAmount.toFixed(2)}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onView(q)}
+                className="flex-1 min-h-[44px] rounded-xl text-xs font-semibold"
+              >
+                <Eye className="mr-1.5 h-4 w-4 text-indigo-500" />
+                View &amp; Email
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button aria-haspopup="true" size="icon" variant="outline" className="min-h-[44px] min-w-[44px] rounded-xl shrink-0">
+                    <MoreHorizontal className="h-4 w-4" />
+                    <span className="sr-only">Toggle menu</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => onView(q)} className="min-h-[40px]">
+                    <Eye className="mr-2 h-4 w-4" /> View Details
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => onViewHistory(q)} className="min-h-[40px]">
+                    <History className="mr-2 h-4 w-4" /> View History
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => onCreateJob(q)} disabled={isLocked} className="min-h-[40px]">
+                    <FilePlus className="mr-2 h-4 w-4" /> Create Job
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => onEdit(q)} disabled={isLocked} className="min-h-[40px]">
+                    <Edit className="mr-2 h-4 w-4" /> Edit
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => onDelete(q)} className="min-h-[40px] text-destructive focus:text-destructive">
+                    <Trash2 className="mr-2 h-4 w-4" /> Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+
+    {/* Desktop Quotations Table */}
+    <div className="hidden md:block rounded-lg border-t">
       <Table>
         <TableHeader>
           <TableRow>

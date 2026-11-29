@@ -19,6 +19,7 @@ import { PinLock } from '@/components/admin/pin-lock';
 import { EditTimeRecordDialog } from '@/components/admin/edit-time-record-dialog';
 import { ManualTimeRecordDialog } from '@/components/admin/manual-time-record-dialog';
 import { SimplePagination } from '@/components/ui/pagination';
+import { MobileFilterSheet } from '@/components/mobile/mobile-filter-sheet';
 
 
 const ROWS_PER_PAGE = 10;
@@ -102,15 +103,46 @@ export default function AdminTimePage() {
                     </Button>
                 </div>
                 <Card>
-                    <CardContent className="p-4">
-                        <div className="flex flex-col sm:flex-row items-center gap-2">
+                    <CardContent className="p-3.5 sm:p-4">
+                        <div className="flex items-center gap-2">
+                            <MobileFilterSheet
+                              title="Filter Time Records"
+                              activeCount={date?.from ? 1 : 0}
+                              onClear={() => setDate(undefined)}
+                            >
+                              <div className="space-y-2">
+                                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Date Range</span>
+                                <Popover>
+                                  <PopoverTrigger asChild>
+                                    <Button
+                                      variant="outline"
+                                      className={cn(
+                                        'w-full justify-start text-left font-normal min-h-[44px] rounded-xl',
+                                        !date && 'text-muted-foreground'
+                                      )}
+                                    >
+                                      <CalendarIcon className="mr-2 h-4 w-4" />
+                                      {date?.from ? (
+                                        date.to ? `${format(date.from, 'dd/MM/yyyy')} - ${format(date.to, 'dd/MM/yyyy')}` : format(date.from, 'dd/MM/yyyy')
+                                      ) : (
+                                        <span>Pick a date range</span>
+                                      )}
+                                    </Button>
+                                  </PopoverTrigger>
+                                  <PopoverContent className="w-auto p-0" align="center">
+                                    <Calendar initialFocus mode="range" defaultMonth={date?.from} selected={date} onSelect={setDate} numberOfMonths={1} />
+                                  </PopoverContent>
+                                </Popover>
+                              </div>
+                            </MobileFilterSheet>
+
                             <Popover>
                                 <PopoverTrigger asChild>
                                     <Button
                                         id="date"
                                         variant={"outline"}
                                         className={cn(
-                                            "w-full sm:w-[300px] justify-start text-left font-normal",
+                                            "hidden md:inline-flex w-[300px] justify-start text-left font-normal",
                                             !date && "text-muted-foreground"
                                         )}
                                     >
@@ -152,6 +184,38 @@ export default function AdminTimePage() {
                                 </div>
                             ) : (
                             <>
+                            {/* Mobile Cards View */}
+                            <div className="md:hidden p-3 space-y-3">
+                              {paginatedRecords.map((record) => (
+                                <div key={record.id} className="rounded-2xl border bg-card p-4 shadow-sm space-y-3">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div>
+                                      <p className="font-bold text-sm">{record.operator}</p>
+                                      <p className="text-xs text-muted-foreground">{format(record.clockInTime, 'dd/MM/yyyy')}</p>
+                                    </div>
+                                    <Badge variant={record.status === 'clocked-out' ? 'default' : 'secondary'} className={cn(record.status === 'clocked-out' && 'bg-green-500 text-white')}>
+                                      {record.status.replace('-', ' ')}
+                                    </Badge>
+                                  </div>
+                                  <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/40 p-2.5 text-xs">
+                                    <div>
+                                      <span className="text-muted-foreground block">Clock In / Out</span>
+                                      <span className="font-semibold">{format(record.clockInTime, 'p')} – {record.clockOutTime ? format(record.clockOutTime, 'p') : 'N/A'}</span>
+                                    </div>
+                                    <div className="text-right">
+                                      <span className="text-muted-foreground block">Work / Break</span>
+                                      <span className="font-semibold">{formatDuration(record.totalWorkDuration)} / {formatDuration(record.totalBreakDuration)}</span>
+                                    </div>
+                                  </div>
+                                  <Button variant="outline" onClick={() => setRecordToEdit(record)} className="w-full min-h-[44px] rounded-xl text-xs font-semibold">
+                                    <Edit className="mr-2 h-4 w-4" /> Edit Time Record
+                                  </Button>
+                                </div>
+                              ))}
+                            </div>
+
+                            {/* Desktop Table */}
+                            <div className="hidden md:block">
                             <Table>
                                 <TableHeader>
                                     <TableRow>
@@ -189,6 +253,7 @@ export default function AdminTimePage() {
                                     ))}
                                 </TableBody>
                             </Table>
+                            </div>
                             <SimplePagination 
                                 currentPage={currentPage} 
                                 totalPages={totalPages} 

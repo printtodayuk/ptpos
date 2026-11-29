@@ -178,15 +178,15 @@ export function ContactList() {
 
       <Card>
         <CardContent className="p-4">
-          <div className="flex items-center gap-2 mb-4">
-              <div className="relative w-full">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+          <div className="flex items-center gap-2 mb-4 min-w-0">
+              <div className="relative flex-1 min-w-0">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                   type="text"
-                  placeholder="Search by company, name, phone or email..."
+                  placeholder="Search company, name, phone, email..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10"
+                  className="w-full pl-9 min-h-[44px] md:h-10 rounded-xl"
                   />
               </div>
               <Button
@@ -199,6 +199,7 @@ export function ContactList() {
                 }}
                 title="Refresh contacts"
                 disabled={isLoading}
+                className="min-h-[44px] min-w-[44px] md:h-10 md:w-10 rounded-xl shrink-0"
               >
                 <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
               </Button>
@@ -256,7 +257,40 @@ export function ContactList() {
                   </Button>
                 </div>
               )}
-              <div className="border rounded-lg">
+              {/* Mobile Cards View */}
+              <div className="md:hidden space-y-3">
+                {currentContacts.map((contact) => {
+                  const address = [contact.street, contact.city, contact.state, contact.zip].filter(Boolean).join(', ');
+                  return (
+                    <div key={contact.id} className="rounded-2xl border bg-card p-4 shadow-sm space-y-3 overflow-hidden">
+                      <div className="min-w-0 space-y-1">
+                        <p className="font-bold text-sm text-foreground truncate">{contact.companyName || 'N/A'}</p>
+                        {contact.name && <p className="text-xs font-medium text-muted-foreground truncate">{contact.name}</p>}
+                      </div>
+                      <div className="rounded-xl bg-muted/40 p-2.5 space-y-1 text-xs min-w-0">
+                        <p className="font-medium break-words">{contact.phone || 'No phone'}</p>
+                        <p className="text-muted-foreground break-all">{contact.email || 'No email'}</p>
+                        {address && <p className="text-muted-foreground break-words pt-0.5">{address}</p>}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button variant="outline" onClick={() => setContactToEdit(contact)} className="flex-1 min-h-[44px] rounded-xl text-xs font-semibold">
+                          <Edit className="mr-1.5 h-4 w-4" /> Edit
+                        </Button>
+                        <Button variant="outline" onClick={() => handleCopy(contact)} className="flex-1 min-h-[44px] rounded-xl text-xs font-semibold">
+                          {copiedId === contact.id ? <Check className="mr-1.5 h-4 w-4 text-green-500" /> : <Copy className="mr-1.5 h-4 w-4" />}
+                          Copy
+                        </Button>
+                        <Button variant="outline" size="icon" onClick={() => setContactToDelete(contact)} className="min-h-[44px] min-w-[44px] rounded-xl text-destructive shrink-0">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Contacts Table */}
+              <div className="hidden md:block border rounded-lg">
                 <Table>
                   <TableHeader>
                   <TableRow>

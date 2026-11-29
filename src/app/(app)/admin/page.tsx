@@ -53,6 +53,8 @@ import { AppFeatures } from '@/lib/types';
 import { Settings } from 'lucide-react';
 import { SmtpSettingsCard } from '@/components/admin/smtp-settings-card';
 import { CompanyProfilesCard } from '@/components/admin/company-profiles-card';
+import { MobileFilterSheet } from '@/components/mobile/mobile-filter-sheet';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const filterablePaymentMethods: ('All' | PaymentMethod)[] = ['All', ...paymentMethods];
 
@@ -496,7 +498,73 @@ export default function AdminPage() {
                 <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-green-600" /> Active Operator Accounts
                 </h3>
-                <div className="rounded-md border overflow-hidden bg-white">
+
+                {/* Mobile Operator Cards */}
+                <div className="md:hidden space-y-2.5">
+                  {operators && operators.length > 0 ? (
+                    operators.map((op) => (
+                      <div key={op.id} className="rounded-xl border bg-card p-3.5 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="font-semibold text-sm flex items-center gap-2 min-w-0">
+                            <span className="truncate">{op.id}</span>
+                            {op.id === 'PTITAdmin' && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-red-100 text-red-800 shrink-0">
+                                Master Admin
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-mono text-xs text-muted-foreground">•••• ({op.pin})</span>
+                        </div>
+                        {editingOpId === op.id ? (
+                          <form onSubmit={handleUpdatePin} className="flex items-center gap-2">
+                            <Input
+                              type="password"
+                              placeholder="New PIN"
+                              maxLength={4}
+                              value={editingOpPin}
+                              onChange={(e) => setEditingOpPin(e.target.value.replace(/\D/g, ''))}
+                              className="min-h-[44px] text-center flex-1"
+                              autoFocus
+                            />
+                            <Button type="submit" size="icon" className="min-h-[44px] min-w-[44px] bg-green-600 hover:bg-green-700 text-white" disabled={isUpdatingPin}>
+                              {isUpdatingPin ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
+                            </Button>
+                            <Button type="button" size="icon" variant="outline" className="min-h-[44px] min-w-[44px]" onClick={() => setEditingOpId(null)}>
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </form>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant="outline"
+                              onClick={() => {
+                                setEditingOpId(op.id);
+                                setEditingOpPin(op.pin);
+                              }}
+                              className="flex-1 min-h-[44px] rounded-xl text-xs font-semibold"
+                            >
+                              <Edit className="mr-1.5 h-4 w-4 text-primary" /> Change PIN
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              disabled={op.id === 'PTITAdmin'}
+                              onClick={() => setOperatorToDelete(op.id)}
+                              className="min-h-[44px] min-w-[44px] rounded-xl text-destructive disabled:opacity-30 shrink-0"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  ) : (
+                    <div className="p-4 text-center text-muted-foreground italic text-sm">Loading operator list...</div>
+                  )}
+                </div>
+
+                {/* Desktop Operator Table */}
+                <div className="hidden md:block rounded-md border overflow-hidden bg-white">
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm text-left border-collapse">
                       <thead>
@@ -651,26 +719,85 @@ export default function AdminPage() {
                 )}
             </div>
           </CardHeader>
-          <CardContent>
-            <div className="flex flex-col md:flex-row items-center gap-2">
-              <div className="relative w-full">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+          <CardContent className="p-3.5 sm:p-6">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="relative flex-1 min-w-0">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   type="text"
-                  placeholder="e.g. TID0002, John Doe, Flyer Design..."
+                  placeholder="Search TID, client, description..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10"
+                  className="w-full pl-9 min-h-[44px] md:h-10 rounded-xl"
                 />
               </div>
 
+              <MobileFilterSheet
+                title="Filter Admin Transactions"
+                activeCount={(paymentFilter !== 'All' ? 1 : 0) + (dateRange?.from ? 1 : 0)}
+                onClear={() => {
+                  setPaymentFilter('All');
+                  setDateRange(undefined);
+                }}
+              >
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Payment Method</Label>
+                  <Select value={paymentFilter} onValueChange={(v) => setPaymentFilter(v as 'All' | PaymentMethod)}>
+                    <SelectTrigger className="min-h-[44px] rounded-xl">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {filterablePaymentMethods.map((method) => (
+                        <SelectItem key={method} value={method}>{method}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Date Range</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className={cn(
+                          'w-full justify-start text-left font-normal min-h-[44px] rounded-xl',
+                          !dateRange && 'text-muted-foreground'
+                        )}
+                      >
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {dateRange?.from ? (
+                          dateRange.to ? `${format(dateRange.from, 'dd/MM/yyyy')} - ${format(dateRange.to, 'dd/MM/yyyy')}` : format(dateRange.from, 'dd/MM/yyyy')
+                        ) : (
+                          <span>Pick a date range</span>
+                        )}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="center">
+                      <Calendar initialFocus mode="range" defaultMonth={dateRange?.from} selected={dateRange} onSelect={setDateRange} numberOfMonths={1} />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+
+                <Button
+                  onClick={handleExport}
+                  disabled={isExporting || results.length === 0}
+                  variant="outline"
+                  className="w-full min-h-[44px] rounded-xl"
+                >
+                  {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+                  Export CSV
+                </Button>
+              </MobileFilterSheet>
+
+              <div className="hidden md:flex items-center gap-2 shrink-0">
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
                     id="date-range-admin"
                     variant="outline"
                     className={cn(
-                      "w-full md:w-auto justify-start text-left font-normal flex-shrink-0",
+                      "w-auto justify-start text-left font-normal flex-shrink-0",
                       !dateRange && "text-muted-foreground"
                     )}
                   >
@@ -714,7 +841,7 @@ export default function AdminPage() {
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" className="w-full md:w-auto flex-shrink-0">
+                  <Button variant="outline" className="w-auto flex-shrink-0">
                     <Filter className="mr-2 h-4 w-4" />
                     <span>Filter by: {paymentFilter}</span>
                   </Button>
@@ -736,11 +863,12 @@ export default function AdminPage() {
                 onClick={handleExport}
                 disabled={isExporting || results.length === 0}
                 variant="outline"
-                className="w-full md:w-auto flex-shrink-0"
+                className="w-auto flex-shrink-0"
               >
                 {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
                 Export CSV
               </Button>
+              </div>
 
               <Button
                 onClick={() => {
@@ -752,7 +880,7 @@ export default function AdminPage() {
                 variant="outline"
                 size="icon"
                 title="Refresh transactions"
-                className="flex-shrink-0"
+                className="min-h-[44px] min-w-[44px] md:h-10 md:w-10 rounded-xl flex-shrink-0"
               >
                 <RefreshCw className={`h-4 w-4 ${isSearching ? 'animate-spin' : ''}`} />
               </Button>

@@ -18,25 +18,26 @@ import { SessionProvider, useSession } from '@/components/auth/session-provider'
 import { FeatureProvider } from '@/components/features/feature-provider';
 import { WorldClock } from '@/components/dashboard/world-clock';
 import { PageTransition } from '@/components/common/page-transition';
+import { MobileBottomNav } from '@/components/mobile/mobile-bottom-nav';
 
 function AppHeader() {
   const { operator } = useSession();
   return (
-    <header className="glass-header sticky top-0 z-30 flex h-16 items-center gap-4 px-4 sm:px-6 shadow-sm">
-      <SidebarTrigger className="md:hidden" />
-      <div className="flex-1 flex items-center gap-3">
-        <h1 className="text-lg font-bold tracking-tight">
+    <header className="glass-header sticky top-0 z-30 flex h-16 items-center gap-3 px-3 sm:px-6 shadow-sm">
+      <SidebarTrigger className="md:hidden min-h-[44px] min-w-[44px]" />
+      <div className="flex-1 flex items-center gap-2 min-w-0">
+        <h1 className="text-base sm:text-lg font-bold tracking-tight truncate">
           <span className="text-[#012169] dark:text-indigo-400">AI Studio</span>{' '}
           <span className="text-[#C8102E] dark:text-rose-500">EPOS</span>
         </h1>
         {operator && (
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>{operator}</span>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-semibold shrink-0 max-w-[120px] truncate">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+            <span className="truncate">{operator}</span>
           </div>
         )}
       </div>
-      <div className="hidden md:flex items-center gap-3">
+      <div className="hidden md:flex items-center gap-3 shrink-0">
         <WorldClock city="London" timeZone="Europe/London" />
         <WorldClock city="Dhaka" timeZone="Asia/Dhaka" />
       </div>
@@ -52,7 +53,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <FeatureProvider>
         <PinLock>
           <SidebarProvider defaultOpen={false}>
-            <div id="app-container" className="flex min-h-screen print-hide">
+            <div id="app-container" className="flex min-h-[100dvh] w-full overflow-x-hidden print-hide">
             <Sidebar collapsible="icon" className="border-r bg-card">
               <SidebarHeader className="p-4">
                 <Link href="/dashboard" className="block group-data-[collapsible=icon]:hidden">
@@ -73,14 +74,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                  </p>
               </SidebarFooter>
             </Sidebar>
-            <SidebarInset>
+            <SidebarInset className="min-w-0 overflow-x-hidden">
               <AppHeader />
-              <main className="flex-1 flex flex-col p-4 md:p-6 bg-secondary/20 overflow-x-hidden">
+              <main className="flex-1 flex flex-col p-3 sm:p-4 md:p-6 pb-24 md:pb-6 bg-secondary/20 overflow-x-hidden min-w-0">
                 <PageTransition>
                   {children}
                 </PageTransition>
               </main>
-              <footer className="text-center p-4 text-xs text-muted-foreground border-t">
+              <footer className="text-center p-4 pb-24 md:pb-4 text-xs text-muted-foreground border-t">
                 Developed by{' '}
                 <a
                   href="mailto:info@remotizedit.com"
@@ -90,6 +91,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 </a>
                 .
               </footer>
+              <MobileBottomNav />
             </SidebarInset>
           </div>
         </SidebarProvider>

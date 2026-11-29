@@ -297,41 +297,41 @@ export function QuotationViewDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-[1440px] w-[96vw] h-[92vh] p-0 flex flex-col overflow-hidden gap-0">
-        <DialogHeader className="px-6 py-4 border-b bg-background shrink-0 flex flex-row items-center justify-between space-y-0">
-          <div className="flex items-center gap-3 flex-wrap">
-            <DialogTitle className="text-lg font-bold">Quotation — {docNum}</DialogTitle>
-            <Badge variant="outline" className="font-semibold">
+      <DialogContent className="max-w-[1440px] w-[96vw] h-[92dvh] p-0 flex flex-col overflow-hidden gap-0">
+        <DialogHeader className="px-4 sm:px-6 py-3 sm:py-4 border-b bg-background shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 space-y-0">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap pr-8 min-w-0">
+            <DialogTitle className="text-base sm:text-lg font-bold truncate">Quotation — {docNum}</DialogTitle>
+            <Badge variant="outline" className="font-semibold shrink-0">
               {quotation.status}
             </Badge>
             {companyProfile && (
-              <Badge variant="secondary" className="font-semibold">
+              <Badge variant="secondary" className="font-semibold shrink-0">
                 {companyProfile.name}
               </Badge>
             )}
           </div>
-          <div className="flex items-center gap-2 pr-8">
-            <Button type="button" variant="outline" size="sm" onClick={handlePrint}>
+          <div className="flex items-center gap-2 sm:pr-8">
+            <Button type="button" variant="outline" size="sm" onClick={handlePrint} className="min-h-[40px] sm:min-h-0 flex-1 sm:flex-initial">
               <Printer className="mr-1.5 h-4 w-4" />
               Print
             </Button>
-            <Button type="button" variant="secondary" size="sm" onClick={handleSavePdf} disabled={isSaving}>
+            <Button type="button" variant="secondary" size="sm" onClick={handleSavePdf} disabled={isSaving} className="min-h-[40px] sm:min-h-0 flex-1 sm:flex-initial">
               {isSaving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Download className="mr-1.5 h-4 w-4" />}
               Save PDF
             </Button>
           </div>
         </DialogHeader>
 
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-y-auto lg:overflow-hidden">
           {/* LEFT: Quotation Preview */}
-          <div className="lg:col-span-7 bg-slate-200/80 dark:bg-slate-900/70 overflow-auto p-4 sm:p-6 border-b lg:border-b-0 lg:border-r">
+          <div className="lg:col-span-7 bg-slate-200/80 dark:bg-slate-900/70 overflow-auto p-3 sm:p-6 max-h-[42dvh] lg:max-h-none border-b lg:border-b-0 lg:border-r">
             <div ref={viewRef} className="shadow-xl mx-auto w-fit bg-white">
               <QuotationView quotation={quotation} companyProfile={companyProfile} />
             </div>
           </div>
 
           {/* RIGHT: Email Composer & Template Preview */}
-          <div className="lg:col-span-5 flex flex-col min-h-0 bg-background overflow-y-auto">
+          <div className="lg:col-span-5 flex flex-col min-h-0 bg-background lg:overflow-y-auto">
             <div className="p-5 sm:p-6 space-y-4 flex-1 flex flex-col">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">

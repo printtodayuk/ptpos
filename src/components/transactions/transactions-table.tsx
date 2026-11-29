@@ -141,7 +141,104 @@ export function TransactionsTable({
         onRowsPerPageChange={setRowsPerPage}
         className="pb-4 pt-0"
       />
-      <div className="rounded-lg border-t">
+
+      {/* Mobile Cards View */}
+      <div className="md:hidden space-y-3 p-3">
+        {paginatedTransactions.map((tx) => (
+          <div
+            key={tx.id}
+            className={cn(
+              'rounded-2xl border bg-card p-4 shadow-sm space-y-3 overflow-hidden',
+              selectedRows.includes(tx.id!) && 'border-primary ring-1 ring-primary'
+            )}
+          >
+            <div className="flex items-start justify-between gap-2 min-w-0">
+              <div className="flex items-start gap-2.5 min-w-0">
+                {selectable && (
+                  <div className="pt-0.5 shrink-0">
+                    <Checkbox
+                      checked={selectedRows.includes(tx.id!)}
+                      onCheckedChange={() => handleSelectRow(tx.id!)}
+                      aria-label="Select row"
+                      className="h-5 w-5"
+                    />
+                  </div>
+                )}
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge variant="secondary" className="font-mono font-bold">{tx.transactionId}</Badge>
+                    <span className="text-xs text-muted-foreground font-medium">
+                      {format(new Date(tx.date), 'dd/MM/yy')}
+                    </span>
+                  </div>
+                  <p className="font-bold text-sm text-foreground truncate">{tx.clientName}</p>
+                  {tx.jobDescription && (
+                    <p className="text-xs text-muted-foreground break-words line-clamp-2">{tx.jobDescription}</p>
+                  )}
+                </div>
+              </div>
+              <Badge variant="outline" className="shrink-0 text-[11px] font-semibold">
+                {tx.paymentMethod}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/40 p-2.5 text-xs">
+              <div className="min-w-0">
+                <span className="text-muted-foreground block">JID / Inv</span>
+                <span className="font-mono font-semibold truncate block">{tx.jid || tx.invoiceNumber || '—'}</span>
+              </div>
+              <div className="min-w-0">
+                <span className="text-muted-foreground block">Checked</span>
+                <span className={cn('font-semibold', tx.adminChecked ? 'text-emerald-600' : 'text-rose-600')}>
+                  {tx.adminChecked ? 'Yes' : 'Pending'}
+                </span>
+              </div>
+              <div className="text-right">
+                <span className="text-muted-foreground block">Paid</span>
+                <span className="font-black text-sm">£{tx.paidAmount.toFixed(2)}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setTransactionToView(tx)}
+                className="flex-1 min-h-[44px] rounded-xl text-xs font-semibold"
+              >
+                <Printer className="mr-1.5 h-4 w-4 text-indigo-500" />
+                View Receipt
+              </Button>
+              {showAdminControls && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button aria-haspopup="true" size="icon" variant="outline" className="min-h-[44px] min-w-[44px] rounded-xl shrink-0">
+                      <MoreHorizontal className="h-4 w-4" />
+                      <span className="sr-only">Toggle menu</span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => onEdit?.(tx)} className="min-h-[40px]">
+                      <Edit className="mr-2 h-4 w-4" /> Edit
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => handleCheck(tx.id!)} disabled={isPending || tx.adminChecked} className="min-h-[40px]">
+                      <CheckCircle className="mr-2 h-4 w-4" /> Mark as Checked
+                    </DropdownMenuItem>
+                    {onDelete && (
+                      <DropdownMenuItem onSelect={() => onDelete(tx)} className="min-h-[40px] text-destructive focus:text-destructive">
+                        <Trash2 className="mr-2 h-4 w-4" /> Delete
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop Transactions Table */}
+      <div className="hidden md:block rounded-lg border-t">
         <Table>
           <TableHeader>
             <TableRow>
