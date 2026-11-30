@@ -1,21 +1,27 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import { enGB } from 'date-fns/locale';
 import {
   Calendar as CalendarIcon,
+  Check,
+  ChevronsUpDown,
   ClipboardList,
   Loader2,
+  Plus,
   PlusCircle,
   Save,
+  Search,
   Trash2,
+  Truck,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -23,15 +29,18 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { useSession } from '@/components/auth/session-provider';
 import { savePurchaseOrder } from '@/lib/server-actions-purchase-orders';
-import type { CompanyProfile, PurchaseOrder, PurchaseOrderItem } from '@/lib/types';
+import { SupplierFormDialog } from '@/components/contacts/supplier-form-dialog';
+import type { CompanyProfile, PurchaseOrder, PurchaseOrderItem, Supplier } from '@/lib/types';
 
 type PurchaseOrderFormDialogProps = {
   isOpen: boolean;
   onClose: () => void;
   companyProfiles: CompanyProfile[];
+  suppliers?: Supplier[];
   defaultCompanyId?: string;
   poToEdit?: PurchaseOrder | null;
   onSaved: () => void;
+  onSuppliersUpdated?: () => void;
 };
 
 const emptyItem = (): PurchaseOrderItem => ({
@@ -44,9 +53,11 @@ export function PurchaseOrderFormDialog({
   isOpen,
   onClose,
   companyProfiles,
+  suppliers = [],
   defaultCompanyId,
   poToEdit,
   onSaved,
+  onSuppliersUpdated,
 }: PurchaseOrderFormDialogProps) {
   const { toast } = useToast();
   const { operator } = useSession();
@@ -54,7 +65,11 @@ export function PurchaseOrderFormDialog({
 
   const [poDate, setPoDate] = useState<Date>(new Date());
   const [companyProfileId, setCompanyProfileId] = useState('');
+  const [supplierId, setSupplierId] = useState<string | null>(null);
   const [supplierName, setSupplierName] = useState('');
+  const [supplierOpen, setSupplierOpen] = useState(false);
+  const [supplierQuery, setSupplierQuery] = useState('');
+  const [isNewSupplierOpen, setIsNewSupplierOpen] = useState(false);
   const [purpose, setPurpose] = useState('');
   const [description, setDescription] = useState('');
   const [items, setItems] = useState<PurchaseOrderItem[]>([emptyItem()]);
@@ -64,9 +79,12 @@ export function PurchaseOrderFormDialog({
   useEffect(() => {
     if (!isOpen) return;
 
+    setSupplierOpen(false);
+    setSupplierQuery('');
     if (poToEdit) {
       setPoDate(new Date(poToEdit.poDate));
       setCompanyProfileId(poToEdit.companyProfileId || companyProfiles[0]?.id || '');
+      setSupplierId(poToEdit.supplierId || null);
       setSupplierName(poToEdit.supplierName || '');
       setPurpose(poToEdit.purpose || '');
       setDescription(poToEdit.description || '');
@@ -83,6 +101,7 @@ export function PurchaseOrderFormDialog({
     } else {
       setPoDate(new Date());
       setCompanyProfileId(defaultCompanyId || companyProfiles[0]?.id || '');
+      setSupplierId(null);
       setSupplierName('');
       setPurpose('');
       setDescription('');
@@ -90,6 +109,25 @@ export function PurchaseOrderFormDialog({
       setNotes('');
     }
   }, [isOpen, poToEdit, defaultCompanyId, companyProfiles]);
+
+  const linkedSupplier = useMemo(
+    () =>
+      suppliers.find((s) => (supplierId ? s.id === supplierId : s.supplierName === supplierName)) ||
+      null,
+    [suppliers, supplierId, supplierName]
+  );
+
+  const filteredSuppliers = useMemo(() => {
+    const q = supplierQuery.toLowerCase().trim();
+    if (!q) return suppliers;
+    return suppliers.filter(
+      (s) =>
+        s.supplierName.toLowerCase().includes(q) ||
+        (s.contactPerson || '').toLowerCase().includes(q) ||
+        (s.phone || '').toLowerCase().includes(q) ||
+        (s.email || '').toLowerCase().includes(q)
+    );
+  }, [suppliers, supplierQuery]);
 
   const handleItemChange = (
     index: number,
@@ -173,6 +211,7 @@ export function PurchaseOrderFormDialog({
         poDate,
         companyProfileId: selectedCompany.id!,
         companyName: selectedCompany.name,
+        supplierId: supplierId || linkedSupplier?.id || null,
         supplierName: supplierName.trim(),
         purpose: purpose.trim(),
         description: description.trim(),
@@ -213,6 +252,7 @@ export function PurchaseOrderFormDialog({
   };
 
   return (
+    <>
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-3xl w-[96vw] max-h-[92dvh] p-0 flex flex-col overflow-hidden gap-0">
         <DialogHeader className="px-4 sm:px-6 py-3.5 sm:py-4 border-b bg-background shrink-0">
@@ -278,19 +318,145 @@ export function PurchaseOrderFormDialog({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Supplier Name */}
+              {/* Supplier Selector (Linked to Contacts -> Suppliers) */}
               <div className="space-y-1.5">
-                <Label htmlFor="po-supplier" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Supplier Name
-                </Label>
-                <Input
-                  id="po-supplier"
-                  placeholder="e.g. Antalis Paper UK, Amazon Business"
-                  value={supplierName}
-                  onChange={(e) => setSupplierName(e.target.value)}
-                  className="rounded-xl min-h-[44px]"
-                  required
-                />
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Supplier
+                  </Label>
+                  <button
+                    type="button"
+                    onClick={() => setIsNewSupplierOpen(true)}
+                    className="text-[11px] font-bold text-indigo-600 hover:underline inline-flex items-center gap-0.5"
+                  >
+                    <Plus className="h-3 w-3" /> New Supplier
+                  </button>
+                </div>
+
+                <Popover open={supplierOpen} onOpenChange={setSupplierOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={supplierOpen}
+                      className="w-full justify-between rounded-xl min-h-[44px] font-medium text-left"
+                    >
+                      <span className="truncate flex items-center gap-2">
+                        <Truck className="h-4 w-4 text-indigo-600 shrink-0" />
+                        {supplierName ? (
+                          <span className="truncate font-semibold">{supplierName}</span>
+                        ) : (
+                          <span className="text-muted-foreground">Select or search supplier...</span>
+                        )}
+                      </span>
+                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-[min(90vw,360px)] p-0 rounded-xl shadow-xl">
+                    <div className="p-2 border-b space-y-2">
+                      <div className="relative">
+                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input
+                          value={supplierQuery}
+                          onChange={(e) => setSupplierQuery(e.target.value)}
+                          placeholder="Search supplier or contact..."
+                          className="pl-8 min-h-[40px] rounded-lg"
+                          autoFocus
+                        />
+                      </div>
+                    </div>
+                    <div className="max-h-56 overflow-y-auto p-1.5 space-y-1">
+                      {filteredSuppliers.map((sup) => {
+                        const selected = supplierId === sup.id || supplierName === sup.supplierName;
+                        return (
+                          <button
+                            key={sup.id}
+                            type="button"
+                            onClick={() => {
+                              setSupplierId(sup.id || null);
+                              setSupplierName(sup.supplierName);
+                              setSupplierOpen(false);
+                              setSupplierQuery('');
+                            }}
+                            className={cn(
+                              'w-full text-left rounded-lg p-2.5 text-xs transition-colors flex flex-col gap-0.5',
+                              selected ? 'bg-indigo-50 dark:bg-indigo-950/60' : 'hover:bg-muted/60'
+                            )}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold flex items-center gap-1.5 truncate">
+                                <Check
+                                  className={cn(
+                                    'h-3.5 w-3.5 text-indigo-600 shrink-0',
+                                    selected ? 'opacity-100' : 'opacity-0'
+                                  )}
+                                />
+                                {sup.supplierName}
+                              </span>
+                              {sup.accountNumber && (
+                                <Badge variant="outline" className="text-[10px] font-mono shrink-0">
+                                  {sup.accountNumber}
+                                </Badge>
+                              )}
+                            </div>
+                            {(sup.contactPerson || sup.phone) && (
+                              <span className="pl-5 text-[11px] text-muted-foreground truncate">
+                                {[sup.contactPerson, sup.phone].filter(Boolean).join(' • ')}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+
+                      {supplierQuery.trim() &&
+                        !filteredSuppliers.some(
+                          (s) => s.supplierName.toLowerCase() === supplierQuery.trim().toLowerCase()
+                        ) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSupplierId(null);
+                              setSupplierName(supplierQuery.trim());
+                              setSupplierOpen(false);
+                              setSupplierQuery('');
+                            }}
+                            className="w-full text-left rounded-lg p-2.5 text-xs text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100/60 font-semibold"
+                          >
+                            Use &ldquo;{supplierQuery.trim()}&rdquo; directly
+                          </button>
+                        )}
+
+                      {filteredSuppliers.length === 0 && !supplierQuery.trim() && (
+                        <div className="py-5 text-center text-xs text-muted-foreground">
+                          No suppliers saved yet. Click &ldquo;New Supplier&rdquo; to add one.
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-2 border-t bg-muted/20">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setSupplierOpen(false);
+                          setIsNewSupplierOpen(true);
+                        }}
+                        className="w-full min-h-[38px] rounded-lg text-xs font-semibold text-indigo-700 border-indigo-200"
+                      >
+                        <Plus className="mr-1.5 h-3.5 w-3.5" /> Add New Supplier to Directory
+                      </Button>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+
+                {linkedSupplier && (
+                  <p className="text-[11px] text-muted-foreground truncate px-0.5">
+                    {[linkedSupplier.contactPerson, linkedSupplier.phone, linkedSupplier.email]
+                      .filter(Boolean)
+                      .join(' • ') || 'Linked from Suppliers directory'}
+                  </p>
+                )}
               </div>
 
               {/* Purpose */}
@@ -454,5 +620,18 @@ export function PurchaseOrderFormDialog({
         </form>
       </DialogContent>
     </Dialog>
+
+    <SupplierFormDialog
+      isOpen={isNewSupplierOpen}
+      onClose={() => setIsNewSupplierOpen(false)}
+      onSaved={(saved) => {
+        if (saved) {
+          setSupplierId(saved.id || null);
+          setSupplierName(saved.supplierName);
+        }
+        onSuppliersUpdated?.();
+      }}
+    />
+    </>
   );
 }

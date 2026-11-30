@@ -297,14 +297,14 @@ export function EmployeeInfoTab({
 
           <div className="space-y-1.5">
             <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Employee ID / Code
+              Staff / Payroll Code (Optional)
             </Label>
             <Input
               value={employeeCode}
               onChange={(e) => setEmployeeCode(e.target.value)}
               disabled={!isAdmin}
               className="rounded-xl min-h-[44px]"
-              placeholder="e.g. EMP-001"
+              placeholder="e.g. EMP-001 (separate from Operator ID)"
             />
           </div>
 

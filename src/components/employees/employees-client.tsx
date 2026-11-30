@@ -34,7 +34,7 @@ function makeFallbackProfile(operatorId: string): EmployeeProfile {
     id: operatorId,
     operatorId,
     fullName: operatorId,
-    employeeCode: operatorId,
+    employeeCode: '',
     jobTitle: '',
     department: '',
     email: '',

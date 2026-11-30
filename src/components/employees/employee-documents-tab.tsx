@@ -93,7 +93,10 @@ export function EmployeeDocumentsTab({
     });
   }, [documents, profile.operatorId]);
 
+  const canUpload = !showAllOperators && (isAdmin || profile.operatorId === operator);
+
   const openUploadForType = (type: HrDocumentType) => {
+    if (!canUpload) return;
     setDocType(type);
     setTitle(`${DOC_TYPE_LABELS[type]} — ${profile.fullName || profile.operatorId}`);
     setExpiryDate(null);
@@ -104,7 +107,7 @@ export function EmployeeDocumentsTab({
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isAdmin) return;
+    if (!canUpload) return;
     if (!selectedFile) {
       toast({
         variant: 'destructive',
@@ -218,7 +221,7 @@ export function EmployeeDocumentsTab({
                   >
                     <CheckCircle2 className="mr-1.5 h-4 w-4" /> View
                   </Button>
-                ) : isAdmin ? (
+                ) : canUpload ? (
                   <Button
                     type="button"
                     size="sm"
@@ -249,7 +252,7 @@ export function EmployeeDocumentsTab({
               Starter Checklist, Passport, Work Permit / Visa, and Contracts stored securely in Amazon S3.
             </CardDescription>
           </div>
-          {isAdmin && !showAllOperators && (
+          {canUpload && (
             <Button
               type="button"
               onClick={() => openUploadForType('starter_checklist')}

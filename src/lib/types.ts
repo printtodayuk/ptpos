@@ -157,6 +157,26 @@ export const ContactSchema = z.object({
 
 export type Contact = z.infer<typeof ContactSchema>;
 
+export const SupplierSchema = z.object({
+  id: z.string().optional(),
+  supplierName: z.string().trim().min(1, 'Supplier name is required.'),
+  contactPerson: z.string().optional().default(''),
+  phone: z.string().optional().default(''),
+  email: z.string().email('Invalid email address.').optional().or(z.literal('')),
+  address: z.string().optional().default(''),
+  website: z.string().optional().default(''),
+  vatNumber: z.string().optional().default(''),
+  accountNumber: z.string().optional().default(''),
+  notes: z.string().optional().nullable(),
+  createdAt: z.any().optional(),
+  updatedAt: z.any().optional(),
+});
+
+export type Supplier = Omit<z.infer<typeof SupplierSchema>, 'createdAt' | 'updatedAt'> & {
+  createdAt?: Date | string | null;
+  updatedAt?: Date | string | null;
+};
+
 export const timeRecordStatus = ['clocked-in', 'on-break', 'clocked-out'] as const;
 export type TimeRecordStatus = (typeof timeRecordStatus)[number];
 
@@ -446,6 +466,7 @@ export const PurchaseOrderSchema = z.object({
   poDate: z.union([z.date(), z.string()]),
   companyProfileId: z.string().min(1, 'Company profile is required.'),
   companyName: z.string().min(1, 'Company name is required.'),
+  supplierId: z.string().optional().nullable(),
   supplierName: z.string().trim().min(1, 'Supplier name is required.'),
   purpose: z.string().trim().min(1, 'Purpose is required.'),
   description: z.string().trim().optional().default(''),

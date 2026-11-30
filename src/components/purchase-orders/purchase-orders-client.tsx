@@ -22,6 +22,7 @@ import {
   Search,
   ShoppingCart,
   Trash2,
+  Truck,
   X,
   XCircle,
 } from 'lucide-react';
@@ -55,6 +56,7 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { useSession } from '@/components/auth/session-provider';
 import { getCompanyProfiles } from '@/lib/server-actions-invoices';
+import { getSuppliers } from '@/lib/server-actions-suppliers';
 import {
   deletePurchaseOrder,
   getPurchaseOrders,
@@ -65,7 +67,7 @@ import {
   getPoStatusBadgeClass,
   PurchaseOrderViewDialog,
 } from './purchase-order-view-dialog';
-import type { CompanyProfile, PurchaseOrder, PurchaseOrderStatus } from '@/lib/types';
+import type { CompanyProfile, PurchaseOrder, PurchaseOrderStatus, Supplier } from '@/lib/types';
 
 export function PurchaseOrdersClient() {
   const { toast } = useToast();
@@ -74,6 +76,7 @@ export function PurchaseOrdersClient() {
 
   const [companyProfiles, setCompanyProfiles] = useState<CompanyProfile[]>([]);
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [isLoading, startLoading] = useTransition();
 
   // Filters
@@ -96,12 +99,14 @@ export function PurchaseOrdersClient() {
 
   const loadData = useCallback(() => {
     startLoading(async () => {
-      const [profilesData, poData] = await Promise.all([
+      const [profilesData, poData, suppliersData] = await Promise.all([
         getCompanyProfiles(),
         getPurchaseOrders(),
+        getSuppliers(),
       ]);
       setCompanyProfiles(profilesData);
       setPurchaseOrders(poData);
+      setSuppliers(suppliersData);
     });
   }, []);
 
@@ -281,6 +286,16 @@ export function PurchaseOrdersClient() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            asChild
+            variant="outline"
+            className="rounded-xl min-h-[44px] font-semibold"
+          >
+            <Link href="/contact-list?tab=suppliers">
+              <Truck className="mr-2 h-4 w-4 text-indigo-600" />
+              Suppliers
+            </Link>
+          </Button>
           <Button
             asChild
             variant="outline"
@@ -1041,9 +1056,11 @@ export function PurchaseOrdersClient() {
           setPoToEdit(null);
         }}
         companyProfiles={companyProfiles}
+        suppliers={suppliers}
         defaultCompanyId={selectedCompanyId !== 'all' ? selectedCompanyId : companyProfiles[0]?.id}
         poToEdit={poToEdit}
         onSaved={loadData}
+        onSuppliersUpdated={loadData}
       />
 
       {/* Detail View Dialog */}
