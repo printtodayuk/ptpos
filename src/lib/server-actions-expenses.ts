@@ -102,14 +102,21 @@ export async function saveExpense(
     };
 
     let targetId = id;
+    let finalExId = exId || '';
+    let previousPurchaseOrderId: string | null = null;
+
     if (id) {
       const existingRef = doc(db, 'expenses', id);
       const existingSnap = await getDoc(existingRef);
       const existingData = existingSnap.exists() ? existingSnap.data() : null;
       const prevKey = existingData?.attachmentKey || null;
+      previousPurchaseOrderId = existingData?.purchaseOrderId || null;
 
       if (!existingData?.exId) {
-        payload.exId = await getNextExpenseId();
+        finalExId = await getNextExpenseId();
+        payload.exId = finalExId;
+      } else {
+        finalExId = existingData.exId;
       }
 
       await updateDoc(existingRef, payload);
@@ -118,16 +125,59 @@ export async function saveExpense(
         await deleteS3Object(prevKey);
       }
     } else {
-      const nextExId = await getNextExpenseId();
+      finalExId = await getNextExpenseId();
       const createdRef = await addDoc(collection(db, 'expenses'), {
         ...payload,
-        exId: nextExId,
+        exId: finalExId,
         createdAt: serverTimestamp(),
       });
       targetId = createdRef.id;
     }
 
+    // Sync PO link on previous & newly selected Purchase Order
+    const newPurchaseOrderId = rest.purchaseOrderId || null;
+    if (previousPurchaseOrderId && previousPurchaseOrderId !== newPurchaseOrderId) {
+      try {
+        const oldPoRef = doc(db, 'purchaseOrders', previousPurchaseOrderId);
+        const oldPoSnap = await getDoc(oldPoRef);
+        if (oldPoSnap.exists() && oldPoSnap.data().linkedExpenseId === targetId) {
+          await updateDoc(oldPoRef, {
+            linkedExpenseId: null,
+            linkedExId: null,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (poErr) {
+        console.error('Failed to unlink previous PO:', poErr);
+      }
+    }
+
+    if (newPurchaseOrderId) {
+      try {
+        const poRef = doc(db, 'purchaseOrders', newPurchaseOrderId);
+        const poSnap = await getDoc(poRef);
+        if (poSnap.exists()) {
+          const poData = poSnap.data();
+          const poUpdate: Record<string, any> = {
+            linkedExpenseId: targetId,
+            linkedExId: finalExId || null,
+            updatedAt: serverTimestamp(),
+          };
+          // Automatically transition Approved -> Purchased when an expense bill is recorded
+          if (poData.status === 'Approved') {
+            poUpdate.status = 'Purchased';
+            poUpdate.purchasedBy = rest.operator || 'System';
+            poUpdate.purchasedAt = serverTimestamp();
+          }
+          await updateDoc(poRef, poUpdate);
+        }
+      } catch (poErr) {
+        console.error('Failed to update linked PO status:', poErr);
+      }
+    }
+
     revalidatePath('/expensed');
+    revalidatePath('/purchase-orders');
 
     const savedSnap = await getDoc(doc(db, 'expenses', targetId!));
     const savedData = savedSnap.data();
@@ -166,14 +216,33 @@ export async function deleteExpense(id: string): Promise<{ success: boolean; mes
   try {
     const ref = doc(db, 'expenses', id);
     const snap = await getDoc(ref);
-    const attachmentKey = snap.exists() ? snap.data().attachmentKey : null;
+    const snapData = snap.exists() ? snap.data() : null;
+    const attachmentKey = snapData?.attachmentKey || null;
+    const purchaseOrderId = snapData?.purchaseOrderId || null;
 
     await deleteDoc(ref);
     if (attachmentKey) {
       await deleteS3Object(attachmentKey);
     }
 
+    if (purchaseOrderId) {
+      try {
+        const poRef = doc(db, 'purchaseOrders', purchaseOrderId);
+        const poSnap = await getDoc(poRef);
+        if (poSnap.exists() && poSnap.data().linkedExpenseId === id) {
+          await updateDoc(poRef, {
+            linkedExpenseId: null,
+            linkedExId: null,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (poErr) {
+        console.error('Failed to unlink deleted expense from PO:', poErr);
+      }
+    }
+
     revalidatePath('/expensed');
+    revalidatePath('/purchase-orders');
     return { success: true, message: 'Expense deleted successfully.' };
   } catch (error) {
     console.error('Error deleting expense:', error);

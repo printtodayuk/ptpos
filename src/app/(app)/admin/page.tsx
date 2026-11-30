@@ -6,9 +6,9 @@ import { format, startOfDay, endOfDay } from 'date-fns';
 import { DateRange } from 'react-day-picker';
 import { getAllTransactions, searchTransactions, deleteTransaction, bulkDeleteTransactions, bulkMarkAsChecked } from '@/lib/server-actions';
 import { getCurrentNotice, saveNotice } from '@/lib/server-actions-notices';
-import { saveOperator, deleteOperator } from '@/lib/server-actions-operators';
+import { saveOperator, deleteOperator, setOperatorAdminAccess, renameOperator } from '@/lib/server-actions-operators';
 import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, Search, Trash2, CheckCircle, Edit, Filter, Megaphone, Send, Users, Key, UserPlus, X, ShieldCheck, RefreshCw, Download, Calendar as CalendarIcon } from 'lucide-react';
+import { Loader2, Search, Trash2, CheckCircle, Edit, Filter, Megaphone, Send, Users, Key, UserPlus, X, ShieldCheck, RefreshCw, Download, Calendar as CalendarIcon, Building2, Clock, Mail, Receipt } from 'lucide-react';
 import type { Transaction, PaymentMethod } from '@/lib/types';
 import { paymentMethods } from '@/lib/types';
 import { useDebounce } from '@/hooks/use-debounce';
@@ -53,17 +53,23 @@ import { AppFeatures } from '@/lib/types';
 import { Settings } from 'lucide-react';
 import { SmtpSettingsCard } from '@/components/admin/smtp-settings-card';
 import { CompanyProfilesCard } from '@/components/admin/company-profiles-card';
+import { AdminTimeTab } from '@/components/admin/admin-time-tab';
 import { MobileFilterSheet } from '@/components/mobile/mobile-filter-sheet';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const filterablePaymentMethods: ('All' | PaymentMethod)[] = ['All', ...paymentMethods];
 
 export default function AdminPage() {
-  const { operator, operators, refreshOperators } = useSession();
+  const { operator, operators, refreshOperators, login } = useSession();
   const [newOpId, setNewOpId] = useState('');
   const [newOpPin, setNewOpPin] = useState('');
+  const [newOpIsAdmin, setNewOpIsAdmin] = useState(false);
   const [editingOpId, setEditingOpId] = useState<string | null>(null);
   const [editingOpPin, setEditingOpPin] = useState('');
+  const [renamingOpId, setRenamingOpId] = useState<string | null>(null);
+  const [renamingNewId, setRenamingNewId] = useState('');
+  const [isRenamingOp, setIsRenamingOp] = useState(false);
   const [isAddingOperator, setIsAddingOperator] = useState(false);
   const [isUpdatingPin, setIsUpdatingPin] = useState(false);
   const [operatorToDelete, setOperatorToDelete] = useState<string | null>(null);
@@ -83,6 +89,22 @@ export default function AdminPage() {
   // Notice state
   const [noticeContent, setNoticeContent] = useState('');
   const [isSavingNotice, setIsSavingNotice] = useState(false);
+
+  // Admin Tabs state
+  const [activeTab, setActiveTab] = useState('transactions');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get('tab');
+      if (
+        tab &&
+        ['transactions', 'admin-time', 'operators', 'companies', 'smtp', 'notice', 'features'].includes(tab)
+      ) {
+        setActiveTab(tab);
+      }
+    }
+  }, []);
 
   // Features state
   const { features, refreshFeatures, isLoading: featuresLoading } = useFeatures();
@@ -204,15 +226,45 @@ export default function AdminPage() {
       return;
     }
     setIsAddingOperator(true);
-    const result = await saveOperator(newOpId, newOpPin);
+    const result = await saveOperator(newOpId, newOpPin, newOpIsAdmin);
     setIsAddingOperator(false);
     if (result.success) {
       toast({ title: 'Success', description: result.message });
       setNewOpId('');
       setNewOpPin('');
+      setNewOpIsAdmin(false);
       await refreshOperators();
     } else {
       toast({ variant: 'destructive', title: 'Error', description: result.message });
+    }
+  };
+
+  const handleToggleAdmin = async (opId: string, nextVal: boolean) => {
+    const res = await setOperatorAdminAccess(opId, nextVal);
+    if (res.success) {
+      toast({ title: 'Permissions Updated', description: res.message });
+      await refreshOperators();
+    } else {
+      toast({ variant: 'destructive', title: 'Error', description: res.message });
+    }
+  };
+
+  const handleRenameSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!renamingOpId || !renamingNewId.trim()) return;
+    setIsRenamingOp(true);
+    const res = await renameOperator(renamingOpId, renamingNewId);
+    setIsRenamingOp(false);
+    if (res.success) {
+      toast({ title: 'Operator Renamed', description: res.message });
+      if (operator === renamingOpId && res.newId) {
+        login(res.newId as any);
+      }
+      setRenamingOpId(null);
+      setRenamingNewId('');
+      await refreshOperators();
+    } else {
+      toast({ variant: 'destructive', title: 'Rename Failed', description: res.message });
     }
   };
 
@@ -399,12 +451,68 @@ export default function AdminPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
         <CardHeader className="p-0">
-          <CardTitle>Admin Control Panel</CardTitle>
-          <CardDescription>Search, view, and verify all transactions.</CardDescription>
+          <CardTitle className="text-2xl sm:text-3xl font-black tracking-tight">Admin Control Panel</CardTitle>
+          <CardDescription>Manage transactions, operator time, staff PINs, company profiles, email, notices, and features.</CardDescription>
         </CardHeader>
 
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-5">
+          <div className="w-full overflow-x-auto no-scrollbar pb-1">
+            <TabsList className="inline-flex h-auto p-1.5 rounded-2xl bg-muted/70 gap-1 min-w-full md:flex-wrap md:w-auto justify-start">
+              <TabsTrigger
+                value="transactions"
+                className="min-h-[44px] rounded-xl px-3.5 text-xs sm:text-sm font-semibold gap-1.5 whitespace-nowrap shrink-0 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              >
+                <Receipt className="h-4 w-4 shrink-0" />
+                <span>Transactions</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="admin-time"
+                className="min-h-[44px] rounded-xl px-3.5 text-xs sm:text-sm font-semibold gap-1.5 whitespace-nowrap shrink-0 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              >
+                <Clock className="h-4 w-4 shrink-0" />
+                <span>Admin Time</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="operators"
+                className="min-h-[44px] rounded-xl px-3.5 text-xs sm:text-sm font-semibold gap-1.5 whitespace-nowrap shrink-0 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              >
+                <Users className="h-4 w-4 shrink-0" />
+                <span>Operators</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="companies"
+                className="min-h-[44px] rounded-xl px-3.5 text-xs sm:text-sm font-semibold gap-1.5 whitespace-nowrap shrink-0 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              >
+                <Building2 className="h-4 w-4 shrink-0" />
+                <span>Companies</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="smtp"
+                className="min-h-[44px] rounded-xl px-3.5 text-xs sm:text-sm font-semibold gap-1.5 whitespace-nowrap shrink-0 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              >
+                <Mail className="h-4 w-4 shrink-0" />
+                <span>Email SMTP</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="notice"
+                className="min-h-[44px] rounded-xl px-3.5 text-xs sm:text-sm font-semibold gap-1.5 whitespace-nowrap shrink-0 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              >
+                <Megaphone className="h-4 w-4 shrink-0" />
+                <span>Notice Board</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="features"
+                className="min-h-[44px] rounded-xl px-3.5 text-xs sm:text-sm font-semibold gap-1.5 whitespace-nowrap shrink-0 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              >
+                <Settings className="h-4 w-4 shrink-0" />
+                <span>Features</span>
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          <TabsContent value="features" className="mt-0">
         {/* Feature Management Section */}
         <Card className="border-primary/20 overflow-hidden">
           <CardHeader className="bg-gradient-to-r from-primary/10 to-accent/10 flex flex-row items-center gap-2">
@@ -424,7 +532,9 @@ export default function AdminPage() {
                   { key: 'transactions' as keyof AppFeatures, label: 'Transactions', description: 'Allow processing of non-invoicing and other transactions.' },
                   { key: 'createQuotation' as keyof AppFeatures, label: 'Create Quotation', description: 'Allow creation of new quotations.' },
                   { key: 'createInvoice' as keyof AppFeatures, label: 'Create Invoice', description: 'Allow generation of new invoices.' },
+                  { key: 'purchaseOrders' as keyof AppFeatures, label: 'Purchase Orders', description: 'Allow issuing, approving, and tracking Purchase Orders.' },
                   { key: 'expenses' as keyof AppFeatures, label: 'Expensed', description: 'Allow managing company expenses and receipt uploads.' },
+                  { key: 'employees' as keyof AppFeatures, label: 'Employees & HR', description: 'Allow staff to access Employees, Leave, and HR Time records.' },
                   { key: 'manageContacts' as keyof AppFeatures, label: 'Manage Contacts', description: 'Allow adding and editing contacts.' },
                   { key: 'attendance' as keyof AppFeatures, label: 'Attendance', description: 'Allow staff to clock in and out.' },
                   { key: 'reports' as keyof AppFeatures, label: 'Reports', description: 'Allow viewing of application reports.' },
@@ -445,13 +555,19 @@ export default function AdminPage() {
             )}
           </CardContent>
         </Card>
+          </TabsContent>
 
+          <TabsContent value="smtp" className="mt-0">
         {/* SMTP Email Settings Section */}
         <SmtpSettingsCard operatorId={operator || undefined} />
+          </TabsContent>
 
+          <TabsContent value="companies" className="mt-0">
         {/* Company Profiles Section */}
         <CompanyProfilesCard />
+          </TabsContent>
 
+          <TabsContent value="notice" className="mt-0">
         {/* Notice Board Management Section */}
         <Card className="border-primary/20 overflow-hidden">
           <CardHeader className="bg-gradient-to-r from-primary/10 to-accent/10 flex flex-row items-center gap-2">
@@ -480,7 +596,9 @@ export default function AdminPage() {
             </div>
           </CardContent>
         </Card>
+          </TabsContent>
 
+          <TabsContent value="operators" className="mt-0">
         {/* Staff Access Control & User Creation Section */}
         <Card className="border-primary/20 overflow-hidden shadow-md">
           <CardHeader className="bg-gradient-to-r from-primary/10 to-accent/10 flex flex-row items-center gap-2">
@@ -505,17 +623,49 @@ export default function AdminPage() {
                     operators.map((op) => (
                       <div key={op.id} className="rounded-xl border bg-card p-3.5 space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="font-semibold text-sm flex items-center gap-2 min-w-0">
+                          <div className="font-semibold text-sm flex items-center gap-2 min-w-0 flex-wrap">
                             <span className="truncate">{op.id}</span>
-                            {op.id === 'PTITAdmin' && (
+                            {op.id === 'PTITAdmin' ? (
                               <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-red-100 text-red-800 shrink-0">
                                 Master Admin
                               </span>
-                            )}
+                            ) : op.isAdmin ? (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-indigo-100 text-indigo-800 shrink-0">
+                                Admin
+                              </span>
+                            ) : null}
                           </div>
-                          <span className="font-mono text-xs text-muted-foreground">•••• ({op.pin})</span>
+                          <span className="font-mono text-xs text-muted-foreground shrink-0">•••• ({op.pin})</span>
                         </div>
-                        {editingOpId === op.id ? (
+
+                        {op.id !== 'PTITAdmin' && (
+                          <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2 text-xs">
+                            <span className="font-semibold text-muted-foreground">Admin Access</span>
+                            <Switch
+                              checked={Boolean(op.isAdmin)}
+                              onCheckedChange={(checked) => handleToggleAdmin(op.id, checked)}
+                            />
+                          </div>
+                        )}
+
+                        {renamingOpId === op.id ? (
+                          <form onSubmit={handleRenameSubmit} className="flex items-center gap-2">
+                            <Input
+                              type="text"
+                              placeholder="New Operator Name"
+                              value={renamingNewId}
+                              onChange={(e) => setRenamingNewId(e.target.value.toUpperCase())}
+                              className="min-h-[44px] flex-1"
+                              autoFocus
+                            />
+                            <Button type="submit" size="icon" className="min-h-[44px] min-w-[44px] bg-green-600 hover:bg-green-700 text-white" disabled={isRenamingOp}>
+                              {isRenamingOp ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
+                            </Button>
+                            <Button type="button" size="icon" variant="outline" className="min-h-[44px] min-w-[44px]" onClick={() => setRenamingOpId(null)}>
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </form>
+                        ) : editingOpId === op.id ? (
                           <form onSubmit={handleUpdatePin} className="flex items-center gap-2">
                             <Input
                               type="password"
@@ -534,16 +684,29 @@ export default function AdminPage() {
                             </Button>
                           </form>
                         ) : (
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                              variant="outline"
+                              disabled={op.id === 'PTITAdmin'}
+                              onClick={() => {
+                                setRenamingOpId(op.id);
+                                setRenamingNewId(op.id);
+                                setEditingOpId(null);
+                              }}
+                              className="flex-1 min-h-[44px] rounded-xl text-xs font-semibold"
+                            >
+                              <Edit className="mr-1.5 h-4 w-4 text-indigo-600" /> Rename
+                            </Button>
                             <Button
                               variant="outline"
                               onClick={() => {
                                 setEditingOpId(op.id);
                                 setEditingOpPin(op.pin);
+                                setRenamingOpId(null);
                               }}
                               className="flex-1 min-h-[44px] rounded-xl text-xs font-semibold"
                             >
-                              <Edit className="mr-1.5 h-4 w-4 text-primary" /> Change PIN
+                              <Key className="mr-1.5 h-4 w-4 text-primary" /> PIN
                             </Button>
                             <Button
                               size="icon"
@@ -571,6 +734,7 @@ export default function AdminPage() {
                         <tr className="bg-muted/50 border-b">
                           <th className="p-3 font-semibold text-muted-foreground">Operator ID</th>
                           <th className="p-3 font-semibold text-muted-foreground">App Access PIN</th>
+                          <th className="p-3 font-semibold text-muted-foreground">Admin Access</th>
                           <th className="p-3 font-semibold text-muted-foreground text-right">Actions</th>
                         </tr>
                       </thead>
@@ -579,11 +743,35 @@ export default function AdminPage() {
                           operators.map((op) => (
                             <tr key={op.id} className="border-b hover:bg-muted/30 transition-colors">
                               <td className="p-3 font-medium text-foreground">
-                                {op.id}
-                                {op.id === 'PTITAdmin' && (
-                                  <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                                    Master Admin
-                                  </span>
+                                {renamingOpId === op.id ? (
+                                  <form onSubmit={handleRenameSubmit} className="flex items-center gap-1.5">
+                                    <Input
+                                      type="text"
+                                      value={renamingNewId}
+                                      onChange={(e) => setRenamingNewId(e.target.value.toUpperCase())}
+                                      className="h-8 w-36 text-sm"
+                                      autoFocus
+                                    />
+                                    <Button type="submit" size="icon" className="h-8 w-8 bg-green-600 hover:bg-green-700 text-white" disabled={isRenamingOp}>
+                                      {isRenamingOp ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
+                                    </Button>
+                                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8" onClick={() => setRenamingOpId(null)}>
+                                      <X className="h-4 w-4" />
+                                    </Button>
+                                  </form>
+                                ) : (
+                                  <div className="flex items-center gap-2">
+                                    <span>{op.id}</span>
+                                    {op.id === 'PTITAdmin' ? (
+                                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                        Master Admin
+                                      </span>
+                                    ) : op.isAdmin ? (
+                                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">
+                                        Admin
+                                      </span>
+                                    ) : null}
+                                  </div>
                                 )}
                               </td>
                               <td className="p-3 font-mono">
@@ -611,15 +799,39 @@ export default function AdminPage() {
                                   </span>
                                 )}
                               </td>
+                              <td className="p-3">
+                                <Switch
+                                  checked={op.id === 'PTITAdmin' ? true : Boolean(op.isAdmin)}
+                                  disabled={op.id === 'PTITAdmin'}
+                                  onCheckedChange={(checked) => handleToggleAdmin(op.id, checked)}
+                                />
+                              </td>
                               <td className="p-3 text-right">
                                 <div className="flex justify-end gap-1.5">
+                                  {op.id !== 'PTITAdmin' && renamingOpId !== op.id && (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      onClick={() => {
+                                        setRenamingOpId(op.id);
+                                        setRenamingNewId(op.id);
+                                        setEditingOpId(null);
+                                      }}
+                                      title="Rename Operator ID"
+                                      className="h-8 px-2 text-xs text-indigo-600"
+                                    >
+                                      Rename
+                                    </Button>
+                                  )}
                                   {editingOpId !== op.id && (
                                     <Button
                                       size="icon"
                                       variant="ghost"
+                                      title="Edit PIN"
                                       onClick={() => {
                                         setEditingOpId(op.id);
                                         setEditingOpPin(op.pin);
+                                        setRenamingOpId(null);
                                       }}
                                       className="h-8 w-8 text-primary hover:text-primary/80"
                                     >
@@ -641,7 +853,7 @@ export default function AdminPage() {
                           ))
                         ) : (
                           <tr>
-                            <td colSpan={3} className="p-4 text-center text-muted-foreground italic">
+                            <td colSpan={4} className="p-4 text-center text-muted-foreground italic">
                               Loading operator list...
                             </td>
                           </tr>
@@ -680,7 +892,18 @@ export default function AdminPage() {
                       className="bg-white border-primary/20 text-center tracking-[0.2em] font-mono font-bold"
                     />
                   </div>
-                  <Button type="submit" disabled={isAddingOperator} className="w-full bg-primary hover:bg-primary/90 text-white font-semibold">
+                  <div className="flex items-center justify-between rounded-xl border bg-white p-3">
+                    <div>
+                      <Label htmlFor="new-op-admin" className="text-sm font-semibold">Admin Access</Label>
+                      <p className="text-[11px] text-muted-foreground">Allow managing HR, time & admin tools</p>
+                    </div>
+                    <Switch
+                      id="new-op-admin"
+                      checked={newOpIsAdmin}
+                      onCheckedChange={setNewOpIsAdmin}
+                    />
+                  </div>
+                  <Button type="submit" disabled={isAddingOperator} className="w-full min-h-[44px] bg-primary hover:bg-primary/90 text-white font-semibold">
                     {isAddingOperator ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UserPlus className="mr-2 h-4 w-4" />}
                     Register Operator
                   </Button>
@@ -690,7 +913,13 @@ export default function AdminPage() {
             </div>
           </CardContent>
         </Card>
+          </TabsContent>
 
+          <TabsContent value="admin-time" className="mt-0">
+            <AdminTimeTab />
+          </TabsContent>
+
+          <TabsContent value="transactions" className="mt-0">
         <Card>
           <CardHeader>
              <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
@@ -907,6 +1136,8 @@ export default function AdminPage() {
             </div>
           </CardContent>
         </Card>
+          </TabsContent>
+        </Tabs>
       </div>
     </PinLock>
   );

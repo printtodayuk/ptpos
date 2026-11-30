@@ -307,7 +307,9 @@ export const AppFeaturesSchema = z.object({
   transactions: z.boolean().default(true),
   createQuotation: z.boolean().default(true),
   createInvoice: z.boolean().default(true),
+  purchaseOrders: z.boolean().default(true),
   expenses: z.boolean().default(true),
+  employees: z.boolean().default(true),
   manageContacts: z.boolean().default(true),
   manageTasks: z.boolean().default(true),
   attendance: z.boolean().default(true),
@@ -315,6 +317,162 @@ export const AppFeaturesSchema = z.object({
 });
 
 export type AppFeatures = z.infer<typeof AppFeaturesSchema>;
+
+export const hrDocumentTypes = [
+  'starter_checklist',
+  'passport',
+  'work_permit',
+  'contract',
+  'other',
+] as const;
+export type HrDocumentType = (typeof hrDocumentTypes)[number];
+
+export const leaveTypes = [
+  'Annual Leave',
+  'Sick Leave',
+  'Unpaid Leave',
+  'Emergency Leave',
+  'Other',
+] as const;
+export type LeaveType = (typeof leaveTypes)[number];
+
+export const leaveStatuses = ['Pending', 'Approved', 'Rejected', 'Cancelled'] as const;
+export type LeaveStatus = (typeof leaveStatuses)[number];
+
+export const EmployeeProfileSchema = z.object({
+  id: z.string().optional(),
+  operatorId: z.string().min(1, 'Operator link is required.'),
+  fullName: z.string().trim().min(1, 'Employee name is required.'),
+  employeeCode: z.string().optional().default(''),
+  jobTitle: z.string().optional().default(''),
+  department: z.string().optional().default(''),
+  email: z.string().optional().default(''),
+  phone: z.string().optional().default(''),
+  address: z.string().optional().default(''),
+  emergencyContact: z.string().optional().default(''),
+  startDate: z.union([z.date(), z.string()]).optional().nullable(),
+  hrYearLabel: z.string().optional().default('2026-2027'),
+  hrYearStart: z.union([z.date(), z.string()]).optional().nullable(),
+  hrYearEnd: z.union([z.date(), z.string()]).optional().nullable(),
+  annualLeaveAllowance: z.coerce.number().min(0).default(28),
+  passportNumber: z.string().optional().default(''),
+  passportExpiry: z.union([z.date(), z.string()]).optional().nullable(),
+  workPermitNumber: z.string().optional().default(''),
+  workPermitExpiry: z.union([z.date(), z.string()]).optional().nullable(),
+  employmentStatus: z.enum(['Active', 'On Leave', 'Inactive']).default('Active'),
+  notes: z.string().optional().nullable(),
+  updatedAt: z.any().optional(),
+  createdAt: z.any().optional(),
+});
+
+export type EmployeeProfile = Omit<
+  z.infer<typeof EmployeeProfileSchema>,
+  'startDate' | 'hrYearStart' | 'hrYearEnd' | 'passportExpiry' | 'workPermitExpiry' | 'updatedAt' | 'createdAt'
+> & {
+  startDate?: Date | string | null;
+  hrYearStart?: Date | string | null;
+  hrYearEnd?: Date | string | null;
+  passportExpiry?: Date | string | null;
+  workPermitExpiry?: Date | string | null;
+  updatedAt?: Date | string | null;
+  createdAt?: Date | string | null;
+};
+
+export const LeaveRequestSchema = z.object({
+  id: z.string().optional(),
+  operatorId: z.string().min(1),
+  employeeName: z.string().min(1),
+  hrYearLabel: z.string().min(1),
+  leaveType: z.enum(leaveTypes),
+  startDate: z.union([z.date(), z.string()]),
+  endDate: z.union([z.date(), z.string()]),
+  days: z.coerce.number().min(0.5, 'Leave must be at least 0.5 day.'),
+  reason: z.string().trim().min(1, 'Reason is required.'),
+  status: z.enum(leaveStatuses).default('Pending'),
+  reviewedBy: z.string().optional().nullable(),
+  reviewedAt: z.any().optional().nullable(),
+  adminNote: z.string().optional().nullable(),
+  createdAt: z.any().optional(),
+  updatedAt: z.any().optional(),
+});
+
+export type LeaveRequest = Omit<
+  z.infer<typeof LeaveRequestSchema>,
+  'startDate' | 'endDate' | 'reviewedAt' | 'createdAt' | 'updatedAt'
+> & {
+  startDate: Date | string;
+  endDate: Date | string;
+  reviewedAt?: Date | string | null;
+  createdAt?: Date | string | null;
+  updatedAt?: Date | string | null;
+};
+
+export const EmployeeDocumentSchema = z.object({
+  id: z.string().optional(),
+  operatorId: z.string().min(1),
+  docType: z.enum(hrDocumentTypes),
+  title: z.string().trim().min(1, 'Document title is required.'),
+  expiryDate: z.union([z.date(), z.string()]).optional().nullable(),
+  fileUrl: z.string().min(1),
+  fileKey: z.string().min(1),
+  fileName: z.string().min(1),
+  fileType: z.string().optional().nullable(),
+  uploadedBy: z.string().optional().default('System'),
+  notes: z.string().optional().nullable(),
+  createdAt: z.any().optional(),
+});
+
+export type EmployeeDocument = Omit<
+  z.infer<typeof EmployeeDocumentSchema>,
+  'expiryDate' | 'createdAt'
+> & {
+  expiryDate?: Date | string | null;
+  createdAt?: Date | string | null;
+};
+
+export const poStatuses = ['Issued', 'Approved', 'Purchased', 'Cancelled'] as const;
+export type PurchaseOrderStatus = (typeof poStatuses)[number];
+
+export const PurchaseOrderItemSchema = z.object({
+  item: z.string().trim().min(1, 'Item name is required.'),
+  description: z.string().trim().optional().default(''),
+  quantity: z.coerce.number().min(1, 'Quantity must be at least 1.'),
+});
+export type PurchaseOrderItem = z.infer<typeof PurchaseOrderItemSchema>;
+
+export const PurchaseOrderSchema = z.object({
+  id: z.string().optional(),
+  poNumber: z.string().optional(),
+  poDate: z.union([z.date(), z.string()]),
+  companyProfileId: z.string().min(1, 'Company profile is required.'),
+  companyName: z.string().min(1, 'Company name is required.'),
+  supplierName: z.string().trim().min(1, 'Supplier name is required.'),
+  purpose: z.string().trim().min(1, 'Purpose is required.'),
+  description: z.string().trim().optional().default(''),
+  items: z.array(PurchaseOrderItemSchema).min(1, 'At least one item is required.'),
+  status: z.enum(poStatuses).default('Issued'),
+  issuedBy: z.string().optional().default('System'),
+  approvedBy: z.string().optional().nullable(),
+  approvedAt: z.any().optional().nullable(),
+  purchasedBy: z.string().optional().nullable(),
+  purchasedAt: z.any().optional().nullable(),
+  linkedExpenseId: z.string().optional().nullable(),
+  linkedExId: z.string().optional().nullable(),
+  notes: z.string().optional().nullable(),
+  createdAt: z.any().optional(),
+  updatedAt: z.any().optional(),
+});
+
+export type PurchaseOrder = Omit<
+  z.infer<typeof PurchaseOrderSchema>,
+  'poDate' | 'approvedAt' | 'purchasedAt' | 'createdAt' | 'updatedAt'
+> & {
+  poDate: Date | string;
+  approvedAt?: Date | string | null;
+  purchasedAt?: Date | string | null;
+  createdAt?: Date | string | null;
+  updatedAt?: Date | string | null;
+};
 
 export const expenseVatModes = ['including_vat', 'excluding_vat_20', 'excluding_vat_manual'] as const;
 export type ExpenseVatMode = (typeof expenseVatModes)[number];
@@ -325,6 +483,9 @@ export const ExpenseSchema = z.object({
   spentDate: z.union([z.date(), z.string()]),
   companyProfileId: z.string().min(1, 'Company is required.'),
   companyName: z.string().min(1, 'Company name is required.'),
+  purchaseOrderId: z.string().optional().nullable(),
+  poNumber: z.string().optional().nullable(),
+  supplierName: z.string().optional().nullable(),
   reference: z.string().trim().min(1, 'Reference is required.'),
   vatMode: z.enum(expenseVatModes),
   enteredAmount: z.coerce.number().min(0, 'Amount cannot be negative.'),

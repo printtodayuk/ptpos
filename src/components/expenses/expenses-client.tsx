@@ -1,12 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
+import Link from 'next/link';
 import { endOfDay, format, startOfDay } from 'date-fns';
 import { DateRange } from 'react-day-picker';
 import * as XLSX from 'xlsx';
 import {
   Building2,
   Calendar as CalendarIcon,
+  ClipboardList,
   Edit,
   Eye,
   FileSpreadsheet,
@@ -17,6 +19,7 @@ import {
   Receipt,
   RefreshCw,
   Search,
+  ShoppingCart,
   Trash2,
   X,
 } from 'lucide-react';
@@ -50,14 +53,16 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { getCompanyProfiles } from '@/lib/server-actions-invoices';
 import { deleteExpense, getExpenses } from '@/lib/server-actions-expenses';
+import { getPurchaseOrders } from '@/lib/server-actions-purchase-orders';
 import { ExpenseFormDialog } from './expense-form-dialog';
 import { ExpenseViewDialog, formatVatModeLabel } from './expense-view-dialog';
-import type { CompanyProfile, Expense } from '@/lib/types';
+import type { CompanyProfile, Expense, PurchaseOrder } from '@/lib/types';
 
 export function ExpensesClient() {
   const { toast } = useToast();
   const [companyProfiles, setCompanyProfiles] = useState<CompanyProfile[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
   const [isLoading, startLoading] = useTransition();
 
   // Filters
@@ -72,6 +77,7 @@ export function ExpensesClient() {
   // Dialog states
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formDefaultCompanyId, setFormDefaultCompanyId] = useState<string | undefined>();
+  const [formDefaultPoId, setFormDefaultPoId] = useState<string | null>(null);
   const [expenseToEdit, setExpenseToEdit] = useState<Expense | null>(null);
   const [expenseToView, setExpenseToView] = useState<Expense | null>(null);
   const [expenseToDelete, setExpenseToDelete] = useState<Expense | null>(null);
@@ -79,18 +85,37 @@ export function ExpensesClient() {
 
   const loadData = useCallback(() => {
     startLoading(async () => {
-      const [profilesData, expensesData] = await Promise.all([
+      const [profilesData, expensesData, posData] = await Promise.all([
         getCompanyProfiles(),
         getExpenses(),
+        getPurchaseOrders(),
       ]);
       setCompanyProfiles(profilesData);
       setExpenses(expensesData);
+      setPurchaseOrders(posData);
     });
   }, []);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // If navigated with ?poId=..., open Add Expense pre-linked to that PO once data is loaded
+  useEffect(() => {
+    if (typeof window === 'undefined' || purchaseOrders.length === 0) return;
+    const params = new URLSearchParams(window.location.search);
+    const poId = params.get('poId');
+    if (poId) {
+      const targetPo = purchaseOrders.find((p) => p.id === poId);
+      if (targetPo) {
+        setExpenseToEdit(null);
+        setFormDefaultPoId(targetPo.id || null);
+        setFormDefaultCompanyId(targetPo.companyProfileId);
+        setIsFormOpen(true);
+        window.history.replaceState({}, '', '/expensed');
+      }
+    }
+  }, [purchaseOrders]);
 
   // Expenses matching date range & search (before company filter, used for summary cards)
   const dateAndSearchFiltered = useMemo(() => {
@@ -109,11 +134,13 @@ export function ExpensesClient() {
       if (searchTerm.trim()) {
         const term = searchTerm.toLowerCase().trim();
         const exIdMatch = (exp.exId || '').toLowerCase().includes(term);
+        const poMatch = (exp.poNumber || '').toLowerCase().includes(term);
+        const supplierMatch = (exp.supplierName || '').toLowerCase().includes(term);
         const refMatch = (exp.reference || '').toLowerCase().includes(term);
         const compMatch = (exp.companyName || '').toLowerCase().includes(term);
         const noteMatch = (exp.notes || '').toLowerCase().includes(term);
         const opMatch = (exp.operator || '').toLowerCase().includes(term);
-        if (!exIdMatch && !refMatch && !compMatch && !noteMatch && !opMatch) {
+        if (!exIdMatch && !poMatch && !supplierMatch && !refMatch && !compMatch && !noteMatch && !opMatch) {
           return false;
         }
       }
@@ -173,6 +200,7 @@ export function ExpensesClient() {
 
   const handleOpenAdd = (companyId?: string) => {
     setExpenseToEdit(null);
+    setFormDefaultPoId(null);
     const activeDefault =
       companyId ||
       (selectedCompanyId !== 'all' ? selectedCompanyId : companyProfiles[0]?.id);
@@ -182,6 +210,7 @@ export function ExpensesClient() {
 
   const handleOpenEdit = (expense: Expense) => {
     setExpenseToEdit(expense);
+    setFormDefaultPoId(expense.purchaseOrderId || null);
     setFormDefaultCompanyId(expense.companyProfileId);
     setIsFormOpen(true);
   };
@@ -216,6 +245,8 @@ export function ExpensesClient() {
       ExID: e.exId || '',
       'Spent Date': format(new Date(e.spentDate), 'dd/MM/yyyy'),
       Company: e.companyName,
+      'PO Number': e.poNumber || '',
+      Supplier: e.supplierName || '',
       Reference: e.reference,
       'VAT Option': formatVatModeLabel(e.vatMode),
       'Net Amount (£)': Number(e.netAmount || 0).toFixed(2),
@@ -229,6 +260,8 @@ export function ExpensesClient() {
       ExID: 'TOTAL',
       'Spent Date': '',
       Company: '',
+      'PO Number': '',
+      Supplier: '',
       Reference: `${visibleExpenses.length} item(s)`,
       'VAT Option': '',
       'Net Amount (£)': visibleTotals.net.toFixed(2),
@@ -278,14 +311,22 @@ export function ExpensesClient() {
           </p>
         </div>
 
-        <Button
-          onClick={() => handleOpenAdd()}
-          disabled={companyProfiles.length === 0}
-          className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-md h-10 px-4"
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Add Expense
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline" className="rounded-xl min-h-[44px] font-semibold">
+            <Link href="/purchase-orders">
+              <ShoppingCart className="mr-2 h-4 w-4 text-indigo-600" />
+              Purchase Orders
+            </Link>
+          </Button>
+          <Button
+            onClick={() => handleOpenAdd()}
+            disabled={companyProfiles.length === 0}
+            className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-md min-h-[44px] px-4"
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Add Expense
+          </Button>
+        </div>
       </div>
 
       {/* 3 Clickable Company Summary Cards */}
@@ -643,11 +684,22 @@ export function ExpensesClient() {
                             <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70">
                               {exp.exId || '—'}
                             </span>
+                            {exp.poNumber && (
+                              <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200/70 inline-flex items-center gap-1">
+                                <ClipboardList className="h-3 w-3" />
+                                {exp.poNumber}
+                              </span>
+                            )}
                             <span className="text-xs text-muted-foreground font-medium">
                               {format(new Date(exp.spentDate), 'dd/MM/yyyy')}
                             </span>
                           </div>
                           <p className="font-bold text-sm text-foreground break-words">{exp.reference}</p>
+                          {exp.supplierName && (
+                            <p className="text-xs font-medium text-muted-foreground break-words">
+                              Supplier: {exp.supplierName}
+                            </p>
+                          )}
                           {exp.notes && (
                             <p className="text-xs text-muted-foreground break-words">{exp.notes}</p>
                           )}
@@ -727,6 +779,7 @@ export function ExpensesClient() {
                         <TableHead className="font-bold">ExID</TableHead>
                         <TableHead className="font-bold">Spent Date</TableHead>
                         <TableHead className="font-bold">Company</TableHead>
+                        <TableHead className="font-bold">PO / Supplier</TableHead>
                         <TableHead className="font-bold">Reference</TableHead>
                         <TableHead className="font-bold hidden lg:table-cell">VAT Mode</TableHead>
                         <TableHead className="font-bold text-right">Net (£)</TableHead>
@@ -753,6 +806,22 @@ export function ExpensesClient() {
                             <Badge variant="secondary" className="font-medium whitespace-nowrap">
                               {exp.companyName}
                             </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {exp.poNumber ? (
+                              <div className="space-y-0.5">
+                                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200/70 inline-block">
+                                  {exp.poNumber}
+                                </span>
+                                {exp.supplierName && (
+                                  <div className="text-xs text-muted-foreground truncate max-w-[160px]">
+                                    {exp.supplierName}
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
                           </TableCell>
                           <TableCell className="font-semibold">
                             <div>{exp.reference}</div>
@@ -839,9 +908,12 @@ export function ExpensesClient() {
         onClose={() => {
           setIsFormOpen(false);
           setExpenseToEdit(null);
+          setFormDefaultPoId(null);
         }}
         companyProfiles={companyProfiles}
+        purchaseOrders={purchaseOrders}
         defaultCompanyId={formDefaultCompanyId}
+        defaultPurchaseOrderId={formDefaultPoId}
         expenseToEdit={expenseToEdit}
         onSaved={loadData}
       />

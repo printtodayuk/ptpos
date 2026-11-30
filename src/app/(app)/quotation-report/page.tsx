@@ -1,17 +1,12 @@
-import { QuotationReportClient } from "@/components/quotations/quotation-report-client";
-import { CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { FeatureGuard } from '@/components/features/feature-guard';
+'use client';
 
-export default function QuotationReportPage() {
-  return (
-    <FeatureGuard featureKey="reports">
-      <div className="flex flex-col gap-6">
-        <CardHeader className="p-0">
-              <CardTitle>Quotation Reporting</CardTitle>
-              <CardDescription>Search and export all quotation data.</CardDescription>
-          </CardHeader>
-        <QuotationReportClient />
-      </div>
-    </FeatureGuard>
-  );
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+
+export default function QuotationReportRedirectPage() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace('/quotation?tab=report');
+  }, [router]);
+  return null;
 }

@@ -13,14 +13,20 @@ export function PinLock({ children }: { children: React.ReactNode }) {
   const [pin, setPin] = useState('');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const { toast } = useToast();
-  const { operators } = useSession();
+  const { operator, operators } = useSession();
 
   const handlePinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const adminOp = operators.find(op => op.id === 'PTITAdmin');
-    const correctPin = adminOp ? adminOp.pin : '5206';
-    
-    if (pin === correctPin) {
+    const adminOps = operators.filter(op => op.id === 'PTITAdmin' || op.isAdmin);
+    const matchesCurrentUserAdmin =
+      operator &&
+      adminOps.some(op => op.id === operator && op.pin === pin);
+    const matchesAnyAdminPin =
+      adminOps.length > 0
+        ? adminOps.some(op => op.pin === pin)
+        : pin === '5206';
+
+    if (matchesCurrentUserAdmin || matchesAnyAdminPin) {
       setIsAuthenticated(true);
       toast({
         title: 'Access Granted',
@@ -30,7 +36,7 @@ export function PinLock({ children }: { children: React.ReactNode }) {
       toast({
         variant: 'destructive',
         title: 'Access Denied',
-        description: 'The PIN you entered is incorrect.',
+        description: 'The PIN you entered does not belong to an Admin operator.',
       });
       setPin('');
     }

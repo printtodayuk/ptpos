@@ -5,18 +5,25 @@ import { format } from 'date-fns';
 import { enGB } from 'date-fns/locale';
 import {
   Calendar as CalendarIcon,
+  Check,
+  ChevronsUpDown,
+  ClipboardList,
   FileCheck2,
   Loader2,
+  Lock,
   Receipt,
   Save,
+  Search,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -25,13 +32,15 @@ import { useToast } from '@/hooks/use-toast';
 import { useSession } from '@/components/auth/session-provider';
 import { saveExpense } from '@/lib/server-actions-expenses';
 import { ExpenseA4Preview } from './expense-a4-preview';
-import type { CompanyProfile, Expense, ExpenseVatMode } from '@/lib/types';
+import type { CompanyProfile, Expense, ExpenseVatMode, PurchaseOrder } from '@/lib/types';
 
 type ExpenseFormDialogProps = {
   isOpen: boolean;
   onClose: () => void;
   companyProfiles: CompanyProfile[];
+  purchaseOrders?: PurchaseOrder[];
   defaultCompanyId?: string;
+  defaultPurchaseOrderId?: string | null;
   expenseToEdit?: Expense | null;
   onSaved: () => void;
 };
@@ -44,7 +53,9 @@ export function ExpenseFormDialog({
   isOpen,
   onClose,
   companyProfiles,
+  purchaseOrders = [],
   defaultCompanyId,
+  defaultPurchaseOrderId,
   expenseToEdit,
   onSaved,
 }: ExpenseFormDialogProps) {
@@ -54,7 +65,13 @@ export function ExpenseFormDialog({
 
   const [spentDate, setSpentDate] = useState<Date>(new Date());
   const [companyProfileId, setCompanyProfileId] = useState<string>('');
+  const [selectedPoId, setSelectedPoId] = useState<string | null>(null);
+  const [poNumber, setPoNumber] = useState<string | null>(null);
+  const [supplierName, setSupplierName] = useState<string | null>(null);
+  const [poSearchOpen, setPoSearchOpen] = useState(false);
+  const [poSearchQuery, setPoSearchQuery] = useState('');
   const [reference, setReference] = useState('');
+  const [autoRefValue, setAutoRefValue] = useState<string | null>(null);
   const [taxInclusion, setTaxInclusion] = useState<'including' | 'excluding'>('including');
   const [excludingVatOption, setExcludingVatOption] = useState<'vat20' | 'manual'>('vat20');
   const [enteredAmountStr, setEnteredAmountStr] = useState('');
@@ -95,7 +112,13 @@ export function ExpenseFormDialog({
     if (expenseToEdit) {
       setSpentDate(new Date(expenseToEdit.spentDate));
       setCompanyProfileId(expenseToEdit.companyProfileId);
+      setSelectedPoId(expenseToEdit.purchaseOrderId || null);
+      setPoNumber(expenseToEdit.poNumber || null);
+      setSupplierName(expenseToEdit.supplierName || null);
+      setPoSearchQuery('');
+      setPoSearchOpen(false);
       setReference(expenseToEdit.reference || '');
+      setAutoRefValue(null);
       setEnteredAmountStr(String(expenseToEdit.enteredAmount ?? expenseToEdit.totalAmount ?? ''));
       setNotes(expenseToEdit.notes || '');
 
@@ -121,8 +144,29 @@ export function ExpenseFormDialog({
       });
     } else {
       setSpentDate(new Date());
-      setCompanyProfileId(defaultCompanyId || companyProfiles[0]?.id || '');
-      setReference('');
+      setPoSearchQuery('');
+      setPoSearchOpen(false);
+      const preselectedPo = defaultPurchaseOrderId
+        ? purchaseOrders.find((p) => p.id === defaultPurchaseOrderId)
+        : undefined;
+
+      if (preselectedPo) {
+        setSelectedPoId(preselectedPo.id || null);
+        setPoNumber(preselectedPo.poNumber || null);
+        setSupplierName(preselectedPo.supplierName || null);
+        setCompanyProfileId(preselectedPo.companyProfileId || defaultCompanyId || companyProfiles[0]?.id || '');
+        const suggested = `${preselectedPo.poNumber || 'PO'} — ${preselectedPo.supplierName}`;
+        setReference(suggested);
+        setAutoRefValue(suggested);
+      } else {
+        setSelectedPoId(null);
+        setPoNumber(null);
+        setSupplierName(null);
+        setCompanyProfileId(defaultCompanyId || companyProfiles[0]?.id || '');
+        setReference('');
+        setAutoRefValue(null);
+      }
+
       setTaxInclusion('including');
       setExcludingVatOption('vat20');
       setEnteredAmountStr('');
@@ -131,7 +175,73 @@ export function ExpenseFormDialog({
       setExistingAttachment({ url: null, key: null, name: null, type: null });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, expenseToEdit, defaultCompanyId, companyProfiles]);
+  }, [isOpen, expenseToEdit, defaultCompanyId, defaultPurchaseOrderId, companyProfiles]);
+
+  const selectedPo = useMemo(
+    () => purchaseOrders.find((p) => p.id === selectedPoId) || null,
+    [purchaseOrders, selectedPoId]
+  );
+
+  const searchablePurchaseOrders = useMemo(() => {
+    const q = poSearchQuery.toLowerCase().trim();
+    const sorted = [...purchaseOrders].sort((a, b) => {
+      const rank = (s: string) =>
+        s === 'Approved' ? 0 : s === 'Purchased' ? 1 : s === 'Issued' ? 2 : 3;
+      const diff = rank(a.status) - rank(b.status);
+      if (diff !== 0) return diff;
+      return new Date(b.poDate).getTime() - new Date(a.poDate).getTime();
+    });
+
+    if (!q) return sorted.filter((p) => p.status !== 'Cancelled');
+
+    return sorted.filter((po) => {
+      if (po.status === 'Cancelled') return false;
+      const itemsText = (po.items || []).map((i) => i.item).join(' ').toLowerCase();
+      return (
+        (po.poNumber || '').toLowerCase().includes(q) ||
+        (po.supplierName || '').toLowerCase().includes(q) ||
+        (po.companyName || '').toLowerCase().includes(q) ||
+        (po.purpose || '').toLowerCase().includes(q) ||
+        itemsText.includes(q)
+      );
+    });
+  }, [purchaseOrders, poSearchQuery]);
+
+  const handleSelectPo = (po: PurchaseOrder) => {
+    if (po.status === 'Issued') {
+      toast({
+        variant: 'destructive',
+        title: 'PO Needs Approval First',
+        description: `${po.poNumber} is still Issued. Please approve the Purchase Order before linking an expense.`,
+      });
+      return;
+    }
+
+    setSelectedPoId(po.id || null);
+    setPoNumber(po.poNumber || null);
+    setSupplierName(po.supplierName || null);
+    if (po.companyProfileId) {
+      setCompanyProfileId(po.companyProfileId);
+    }
+
+    const suggestedRef = `${po.poNumber || 'PO'} — ${po.supplierName}`;
+    if (!reference.trim() || reference === autoRefValue) {
+      setReference(suggestedRef);
+      setAutoRefValue(suggestedRef);
+    }
+    setPoSearchOpen(false);
+    setPoSearchQuery('');
+  };
+
+  const handleClearPo = () => {
+    setSelectedPoId(null);
+    setPoNumber(null);
+    setSupplierName(null);
+    if (reference === autoRefValue) {
+      setReference('');
+      setAutoRefValue(null);
+    }
+  };
 
   const enteredAmount = Math.max(0, parseFloat(enteredAmountStr) || 0);
   const manualVat = Math.max(0, parseFloat(manualVatStr) || 0);
@@ -291,6 +401,9 @@ export function ExpenseFormDialog({
         spentDate,
         companyProfileId: selectedCompany.id!,
         companyName: selectedCompany.name,
+        purchaseOrderId: selectedPoId || null,
+        poNumber: poNumber || selectedPo?.poNumber || null,
+        supplierName: supplierName || selectedPo?.supplierName || null,
         reference: reference.trim(),
         vatMode,
         enteredAmount,
@@ -358,7 +471,171 @@ export function ExpenseFormDialog({
 
           {/* RIGHT: Expense Form */}
           <div className="lg:col-span-5 flex flex-col min-h-0 bg-background lg:overflow-y-auto">
-            <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5 flex-1 flex flex-col">
+            <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-5 flex-1 flex flex-col">
+              {/* Search & Link Purchase Order */}
+              <div className="rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-3.5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="text-xs font-bold uppercase tracking-wider text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
+                    <ClipboardList className="h-3.5 w-3.5 text-indigo-600" />
+                    Link Purchase Order (PO)
+                  </Label>
+                  {(selectedPoId || poNumber) && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleClearPo}
+                      className="h-7 px-2 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                    >
+                      <X className="h-3.5 w-3.5 mr-1" />
+                      Unlink PO
+                    </Button>
+                  )}
+                </div>
+
+                <Popover open={poSearchOpen} onOpenChange={setPoSearchOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={poSearchOpen}
+                      className="w-full justify-between rounded-xl min-h-[44px] bg-background font-medium text-left"
+                    >
+                      <span className="truncate flex items-center gap-2">
+                        <Search className="h-4 w-4 text-muted-foreground shrink-0" />
+                        {poNumber ? (
+                          <span>
+                            <strong className="font-mono text-indigo-600">{poNumber}</strong>
+                            {supplierName ? ` — ${supplierName}` : ''}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">
+                            Search PO number, supplier, or item...
+                          </span>
+                        )}
+                      </span>
+                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="start"
+                    className="w-[min(90vw,420px)] p-0 rounded-xl shadow-xl"
+                  >
+                    <div className="p-2 border-b">
+                      <div className="relative">
+                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input
+                          value={poSearchQuery}
+                          onChange={(e) => setPoSearchQuery(e.target.value)}
+                          placeholder="Search PO0001, supplier, company..."
+                          className="pl-8 min-h-[40px] rounded-lg"
+                          autoFocus
+                        />
+                      </div>
+                    </div>
+                    <div className="max-h-64 overflow-y-auto p-1.5 space-y-1">
+                      {searchablePurchaseOrders.length === 0 ? (
+                        <div className="py-6 text-center text-xs text-muted-foreground">
+                          No matching Purchase Orders found.
+                        </div>
+                      ) : (
+                        searchablePurchaseOrders.map((po) => {
+                          const isSelected = po.id === selectedPoId;
+                          const isPendingApproval = po.status === 'Issued';
+                          return (
+                            <button
+                              key={po.id}
+                              type="button"
+                              onClick={() => handleSelectPo(po)}
+                              className={cn(
+                                'w-full text-left rounded-lg p-2.5 text-xs transition-colors flex flex-col gap-1 border',
+                                isSelected
+                                  ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60'
+                                  : isPendingApproval
+                                    ? 'border-transparent opacity-60 bg-muted/30 cursor-not-allowed'
+                                    : 'border-transparent hover:bg-muted/60 cursor-pointer'
+                              )}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <Check
+                                    className={cn(
+                                      'h-3.5 w-3.5 text-indigo-600 shrink-0',
+                                      isSelected ? 'opacity-100' : 'opacity-0'
+                                    )}
+                                  />
+                                  <span className="font-mono font-bold text-indigo-700 dark:text-indigo-300">
+                                    {po.poNumber}
+                                  </span>
+                                  <span className="font-semibold truncate">{po.supplierName}</span>
+                                </div>
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    'text-[10px] shrink-0',
+                                    po.status === 'Approved'
+                                      ? 'border-sky-300 text-sky-700 bg-sky-50'
+                                      : po.status === 'Purchased'
+                                        ? 'border-emerald-300 text-emerald-700 bg-emerald-50'
+                                        : 'border-amber-300 text-amber-700 bg-amber-50'
+                                  )}
+                                >
+                                  {isPendingApproval ? 'Needs Approval' : po.status}
+                                </Badge>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 pl-5 text-[11px] text-muted-foreground">
+                                <span className="truncate">{po.companyName} &bull; {po.purpose}</span>
+                                {po.linkedExId && (
+                                  <span className="font-mono text-[10px] text-emerald-700 shrink-0">
+                                    Linked: {po.linkedExId}
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+
+                {(selectedPo || poNumber) && (
+                  <div className="rounded-xl bg-background border p-3 text-xs space-y-1.5">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <span className="text-muted-foreground block text-[10px] uppercase font-semibold">
+                          PO Number
+                        </span>
+                        <span className="font-mono font-bold text-indigo-700 dark:text-indigo-300">
+                          {poNumber || selectedPo?.poNumber}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground block text-[10px] uppercase font-semibold">
+                          Supplier
+                        </span>
+                        <span className="font-bold break-words">
+                          {supplierName || selectedPo?.supplierName || '—'}
+                        </span>
+                      </div>
+                    </div>
+                    {selectedPo && (
+                      <div className="pt-1 border-t text-[11px] text-muted-foreground break-words">
+                        <span>Purpose: </span>
+                        <strong className="text-foreground">{selectedPo.purpose}</strong>
+                        {selectedPo.items && selectedPo.items.length > 0 && (
+                          <span>
+                            {' '}
+                            ({selectedPo.items.map((i) => `${i.item} × ${i.quantity}`).join(', ')})
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Spent Date */}
                 <div className="space-y-1.5">
@@ -371,7 +648,7 @@ export function ExpenseFormDialog({
                         type="button"
                         variant="outline"
                         className={cn(
-                          'w-full justify-start text-left font-normal rounded-xl h-10',
+                          'w-full justify-start text-left font-normal rounded-xl min-h-[44px]',
                           !spentDate && 'text-muted-foreground'
                         )}
                       >
@@ -392,11 +669,20 @@ export function ExpenseFormDialog({
 
                 {/* Company */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Company
+                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between gap-1">
+                    <span>Company</span>
+                    {selectedPoId && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-600 normal-case">
+                        <Lock className="h-3 w-3" /> Auto-selected
+                      </span>
+                    )}
                   </Label>
-                  <Select value={companyProfileId} onValueChange={setCompanyProfileId}>
-                    <SelectTrigger className="rounded-xl h-10 font-medium">
+                  <Select
+                    value={companyProfileId}
+                    onValueChange={setCompanyProfileId}
+                    disabled={!!selectedPoId}
+                  >
+                    <SelectTrigger className="rounded-xl min-h-[44px] font-medium">
                       <SelectValue placeholder="Select company" />
                     </SelectTrigger>
                     <SelectContent>

@@ -38,28 +38,35 @@ function sanitizeFileName(name: string): string {
   return `${base}${ext}`;
 }
 
-export async function uploadExpenseFileToS3({
+export async function uploadFileToEposS3({
   buffer,
   fileName,
   contentType,
-  companyFolder,
+  subFolder,
 }: {
   buffer: Buffer;
   fileName: string;
   contentType: string;
-  companyFolder?: string;
+  subFolder?: string;
 }): Promise<{ key: string; url: string }> {
   const { client, bucket, region, cloudfrontDomain } = getS3Config();
 
-  const safeCompany = (companyFolder || 'general')
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'general';
+  const safeFolder =
+    (subFolder || 'general')
+      .split('/')
+      .map((seg) =>
+        seg
+          .toLowerCase()
+          .replace(/[^a-z0-9-]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+      )
+      .filter(Boolean)
+      .join('/') || 'general';
 
   const safeName = sanitizeFileName(fileName);
   const uniqueId = crypto.randomBytes(6).toString('hex');
   // Strictly store inside /epos folder in the bucket
-  const key = `epos/${safeCompany}/${Date.now()}-${uniqueId}-${safeName}`;
+  const key = `epos/${safeFolder}/${Date.now()}-${uniqueId}-${safeName}`;
 
   await client.send(
     new PutObjectCommand({
@@ -77,6 +84,44 @@ export async function uploadExpenseFileToS3({
     : `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
 
   return { key, url };
+}
+
+export async function uploadExpenseFileToS3({
+  buffer,
+  fileName,
+  contentType,
+  companyFolder,
+}: {
+  buffer: Buffer;
+  fileName: string;
+  contentType: string;
+  companyFolder?: string;
+}): Promise<{ key: string; url: string }> {
+  return uploadFileToEposS3({
+    buffer,
+    fileName,
+    contentType,
+    subFolder: companyFolder || 'general',
+  });
+}
+
+export async function uploadEmployeeDocumentToS3({
+  buffer,
+  fileName,
+  contentType,
+  operatorId,
+}: {
+  buffer: Buffer;
+  fileName: string;
+  contentType: string;
+  operatorId: string;
+}): Promise<{ key: string; url: string }> {
+  return uploadFileToEposS3({
+    buffer,
+    fileName,
+    contentType,
+    subFolder: `employees/${operatorId}`,
+  });
 }
 
 export async function deleteS3Object(key?: string | null): Promise<void> {

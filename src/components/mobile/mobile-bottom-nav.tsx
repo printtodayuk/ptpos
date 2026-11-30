@@ -17,6 +17,7 @@ import {
   Menu,
   MessageSquareQuote,
   Receipt,
+  ShoppingCart,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -43,19 +44,16 @@ const primaryTabs: NavLinkItem[] = [
 
 const allModules: NavLinkItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/job-sheet', label: 'Job Sheet', icon: ClipboardList, featureKey: 'createJobSheet' },
-  { href: '/js-report', label: 'JS Report', icon: FileSpreadsheet, featureKey: 'reports' },
-  { href: '/quotation', label: 'Quotation', icon: MessageSquareQuote, featureKey: 'createQuotation' },
-  { href: '/quotation-report', label: 'Quotation Report', icon: FileText, featureKey: 'reports' },
+  { href: '/job-sheet', label: 'Job Sheets', icon: ClipboardList, featureKey: 'createJobSheet' },
+  { href: '/quotation', label: 'Quotations', icon: MessageSquareQuote, featureKey: 'createQuotation' },
   { href: '/invoice-generator', label: 'Invoices', icon: FileText, featureKey: 'createInvoice' },
   { href: '/non-invoicing', label: 'PT Till', icon: File, featureKey: 'transactions' },
+  { href: '/purchase-orders', label: 'Purchase Orders', icon: ShoppingCart, featureKey: 'purchaseOrders' },
   { href: '/expensed', label: 'Expensed', icon: Receipt, featureKey: 'expenses' },
   { href: '/contact-list', label: 'Contact List', icon: Contact, featureKey: 'manageContacts' },
+  { href: '/employees', label: 'Employees', icon: Users, featureKey: 'employees' },
   { href: '/reporting', label: 'Transactions', icon: BarChart4, featureKey: 'transactions' },
-  { href: '/attendance', label: 'Attendance', icon: Clock, featureKey: 'attendance' },
-  { href: '/attendance-report', label: 'Time Report', icon: Briefcase, featureKey: 'reports' },
   { href: '/admin', label: 'Admin', icon: UserCheck },
-  { href: '/admin-time', label: 'Admin-Time', icon: Users },
 ];
 
 export function MobileBottomNav() {

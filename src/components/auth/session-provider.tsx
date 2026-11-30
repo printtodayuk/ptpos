@@ -2,16 +2,17 @@
 
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import type { Operator } from '@/lib/types';
-import { getOperators } from '@/lib/server-actions-operators';
+import { getOperators, type OperatorRecord } from '@/lib/server-actions-operators';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
 interface SessionContextType {
     isAuthenticated: boolean;
     operator: Operator | null;
+    isAdmin: boolean;
     login: (operator: Operator) => void;
     logout: () => void;
-    operators: { id: string; pin: string }[];
+    operators: OperatorRecord[];
     isLoadingOperators: boolean;
     refreshOperators: () => Promise<void>;
 }
@@ -24,7 +25,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const [operator, setOperator] = useState<Operator | null>(null);
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
-    const [operators, setOperators] = useState<{ id: string; pin: string }[]>([]);
+    const [operators, setOperators] = useState<OperatorRecord[]>([]);
     const [isLoadingOperators, setIsLoadingOperators] = useState(true);
 
     const refreshOperators = useCallback(async () => {
@@ -54,6 +55,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
                 const list = snapshot.docs.map(doc => ({
                     id: doc.id,
                     pin: doc.data().pin || '',
+                    isAdmin: doc.id === 'PTITAdmin' ? true : Boolean(doc.data().isAdmin),
                 }));
                 setOperators(list);
                 setIsLoadingOperators(false);
@@ -97,6 +99,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         setIsAuthenticated(false);
     }, []);
 
+    const isAdmin =
+        operator === 'PTITAdmin' ||
+        Boolean(operators.find((op) => op.id === operator)?.isAdmin);
+
     if (isLoading) {
         return null;
     }
@@ -104,7 +110,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return (
         <SessionContext.Provider value={{ 
             isAuthenticated, 
-            operator, 
+            operator,
+            isAdmin,
             login, 
             logout,
             operators,

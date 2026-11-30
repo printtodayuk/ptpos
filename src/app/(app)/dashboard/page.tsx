@@ -10,6 +10,7 @@ import { CardDescription, CardHeader, CardTitle, Card, CardContent } from "@/com
 import { Button } from "@/components/ui/button";
 import { Loader2 } from 'lucide-react';
 import { LiveOperatorStatus } from '@/components/attendance/live-operator-status';
+import { DashboardClockInCard } from '@/components/attendance/dashboard-clock-in-card';
 import { TaskDashboardSection } from '@/components/tasks/TaskDashboardSection';
 import { NoticeDisplay } from '@/components/dashboard/notice-display';
 import { useSession } from '@/components/auth/session-provider';
@@ -105,6 +106,9 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* Quick Clock In / Break / Clock Out Card */}
+      <DashboardClockInCard />
 
       <NoticeDisplay />
       

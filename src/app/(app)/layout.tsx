@@ -23,25 +23,35 @@ import { MobileBottomNav } from '@/components/mobile/mobile-bottom-nav';
 function AppHeader() {
   const { operator } = useSession();
   return (
-    <header className="glass-header sticky top-0 z-30 flex h-16 items-center gap-3 px-3 sm:px-6 shadow-sm">
-      <SidebarTrigger className="md:hidden min-h-[44px] min-w-[44px]" />
-      <div className="flex-1 flex items-center gap-2 min-w-0">
-        <h1 className="text-base sm:text-lg font-bold tracking-tight truncate">
-          <span className="text-[#012169] dark:text-indigo-400">AI Studio</span>{' '}
-          <span className="text-[#C8102E] dark:text-rose-500">EPOS</span>
-        </h1>
-        {operator && (
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-semibold shrink-0 max-w-[120px] truncate">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-            <span className="truncate">{operator}</span>
-          </div>
-        )}
+    <>
+      <header className="glass-header sticky top-0 z-30 flex h-16 items-center gap-3 px-3 sm:px-6 shadow-sm">
+        <SidebarTrigger className="md:hidden min-h-[44px] min-w-[44px]" />
+        <div className="flex-1 flex items-center gap-2 min-w-0">
+          <h1 className="text-base sm:text-lg font-bold tracking-tight truncate">
+            <span className="text-[#012169] dark:text-indigo-400">AI Studio</span>{' '}
+            <span className="text-[#C8102E] dark:text-rose-500">EPOS</span>
+          </h1>
+          {operator && (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-semibold shrink-0 max-w-[120px] truncate">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+              <span className="truncate">{operator}</span>
+            </div>
+          )}
+        </div>
+        <div className="hidden md:flex items-center gap-3 lg:gap-4 shrink-0">
+          <WorldClock city="London" timeZone="Europe/London" />
+          <WorldClock city="Dhaka" timeZone="Asia/Dhaka" />
+          <WorldClock city="Saudi" timeZone="Asia/Riyadh" />
+          <WorldClock city="China" timeZone="Asia/Shanghai" />
+        </div>
+      </header>
+      <div className="grid grid-cols-4 gap-1 px-2 py-1.5 md:hidden bg-background/90 border-b border-border/70 text-center print-hide">
+        <WorldClock city="London" timeZone="Europe/London" compact />
+        <WorldClock city="Dhaka" timeZone="Asia/Dhaka" compact />
+        <WorldClock city="Saudi" timeZone="Asia/Riyadh" compact />
+        <WorldClock city="China" timeZone="Asia/Shanghai" compact />
       </div>
-      <div className="hidden md:flex items-center gap-3 shrink-0">
-        <WorldClock city="London" timeZone="Europe/London" />
-        <WorldClock city="Dhaka" timeZone="Asia/Dhaka" />
-      </div>
-    </header>
+    </>
   );
 }
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { format } from 'date-fns';
-import { Calendar, Edit, FileText, Trash2, Building2, User } from 'lucide-react';
+import { Calendar, ClipboardList, Edit, FileText, ShoppingBag, Trash2, Building2, User } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -95,6 +95,28 @@ export function ExpenseViewDialog({
                   </span>
                   <span className="font-semibold">{expense.companyName}</span>
                 </div>
+
+                {expense.poNumber && (
+                  <div className="flex items-center justify-between py-1 border-b border-border/50">
+                    <span className="text-muted-foreground flex items-center gap-1.5">
+                      <ClipboardList className="h-4 w-4 text-indigo-500" />
+                      Purchase Order
+                    </span>
+                    <Badge variant="outline" className="font-mono font-bold text-indigo-700 dark:text-indigo-300">
+                      {expense.poNumber}
+                    </Badge>
+                  </div>
+                )}
+
+                {expense.supplierName && (
+                  <div className="flex items-center justify-between py-1 border-b border-border/50">
+                    <span className="text-muted-foreground flex items-center gap-1.5">
+                      <ShoppingBag className="h-4 w-4 text-indigo-500" />
+                      Supplier
+                    </span>
+                    <span className="font-semibold text-right">{expense.supplierName}</span>
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between py-1 border-b border-border/50">
                   <span className="text-muted-foreground flex items-center gap-1.5">
