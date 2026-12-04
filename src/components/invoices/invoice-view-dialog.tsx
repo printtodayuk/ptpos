@@ -3,7 +3,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
+  Copy,
   Download,
   Eye,
   Loader2,
@@ -25,6 +27,7 @@ import { EmailChipsInput, EMAIL_REGEX, parsePendingEmails } from '@/components/u
 import { InvoiceView } from './invoice-view';
 import { exportToPdfA4, generatePdfBase64A4 } from '@/lib/pdf-utils';
 import { getContacts } from '@/lib/server-actions-contacts';
+import { ensureInvoicePaymentToken } from '@/lib/server-actions-invoices';
 import { getSmtpStatus } from '@/lib/server-actions-smtp';
 import { buildDefaultInvoiceMessage, buildInvoiceEmailHtml } from '@/lib/email-templates';
 import { useToast } from '@/hooks/use-toast';
@@ -50,6 +53,8 @@ export function InvoiceViewDialog({
 
   const [isSaving, setIsSaving] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [paymentToken, setPaymentToken] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   // Contacts & SMTP status
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -100,6 +105,40 @@ export function InvoiceViewDialog({
     };
   }, [isOpen]);
 
+  // Ensure paymentToken exists for QR code & Pay Now link even on older invoices
+  useEffect(() => {
+    if (!isOpen || !invoice?.id) {
+      setPaymentToken(null);
+      return;
+    }
+    if (invoice.paymentToken) {
+      setPaymentToken(invoice.paymentToken);
+      return;
+    }
+    let active = true;
+    ensureInvoicePaymentToken(invoice.id).then((token) => {
+      if (active && token) setPaymentToken(token);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, invoice?.id, invoice?.paymentToken]);
+
+  const paymentUrl = useMemo(() => {
+    if (!paymentToken || typeof window === 'undefined') return null;
+    const base =
+      (process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/+$/, '') || window.location.origin;
+    return `${base}/pay/${paymentToken}`;
+  }, [paymentToken]);
+
+  const handleCopyPayLink = () => {
+    if (!paymentUrl) return;
+    navigator.clipboard.writeText(paymentUrl);
+    setCopiedLink(true);
+    toast({ title: 'Payment Link Copied', description: 'Share this link with your client to view & pay online.' });
+    setTimeout(() => setCopiedLink(false), 2000);
+  };
+
   // Reset & auto-populate email fields when invoice changes or contacts load
   useEffect(() => {
     if (!isOpen || !invoice) return;
@@ -114,6 +153,12 @@ export function InvoiceViewDialog({
     setShowCc(false);
     setToInput('');
     setActiveEmailTab('compose');
+
+    if (invoice.clientEmail && EMAIL_REGEX.test(invoice.clientEmail.trim())) {
+      setToEmails([invoice.clientEmail.trim()]);
+      setMatchedContactInfo(`Auto-filled from invoice client email`);
+      return;
+    }
 
     if (!contactsLoaded) return;
 
@@ -145,8 +190,9 @@ export function InvoiceViewDialog({
       invoice,
       companyProfile,
       customMessage: message,
+      paymentUrl,
     });
-  }, [invoice, companyProfile, message]);
+  }, [invoice, companyProfile, message, paymentUrl]);
 
   const handlePrint = () => {
     if (!viewRef.current) return;
@@ -314,7 +360,19 @@ export function InvoiceViewDialog({
               {invoice.status}
             </Badge>
           </div>
-          <div className="flex items-center gap-2 sm:pr-8">
+          <div className="flex flex-wrap items-center gap-2 sm:pr-8">
+            {paymentUrl && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleCopyPayLink}
+                className="min-h-[40px] sm:min-h-0 flex-1 sm:flex-initial text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+              >
+                {copiedLink ? <Check className="mr-1.5 h-4 w-4 text-emerald-600" /> : <Copy className="mr-1.5 h-4 w-4" />}
+                Copy Pay Link
+              </Button>
+            )}
             <Button type="button" variant="outline" size="sm" onClick={handlePrint} className="min-h-[40px] sm:min-h-0 flex-1 sm:flex-initial">
               <Printer className="mr-1.5 h-4 w-4" />
               Print
@@ -330,7 +388,7 @@ export function InvoiceViewDialog({
           {/* LEFT: Invoice Preview */}
           <div className="lg:col-span-7 bg-slate-200/80 dark:bg-slate-900/70 overflow-auto p-3 sm:p-6 max-h-[42dvh] lg:max-h-none border-b lg:border-b-0 lg:border-r">
             <div ref={viewRef} className="shadow-xl mx-auto w-fit bg-white">
-              <InvoiceView invoice={invoice} companyProfile={companyProfile} />
+              <InvoiceView invoice={invoice} companyProfile={companyProfile} paymentUrl={paymentUrl} />
             </div>
           </div>
 

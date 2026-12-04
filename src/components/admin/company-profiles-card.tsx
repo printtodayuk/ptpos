@@ -67,18 +67,20 @@ export function CompanyProfilesCard() {
   return (
     <>
       <Dialog open={isProfileDialogOpen} onOpenChange={setIsProfileDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent className="max-w-3xl w-[96vw] max-h-[92dvh] p-0 flex flex-col overflow-hidden gap-0">
+          <DialogHeader className="px-4 sm:px-6 py-4 border-b shrink-0">
             <DialogTitle>{profileToEdit ? 'Edit' : 'Add'} Company Profile</DialogTitle>
             <DialogDescription>
-              Manage the details for the companies used across Invoices, Quotations, and Expensed.
+              Manage company tax details, bank transfer info, and Stripe online payments (Apple Pay, Google Pay, Card).
             </DialogDescription>
           </DialogHeader>
-          <CompanyProfileForm
-            companyProfile={profileToEdit}
-            onSuccess={handleProfileSaved}
-            onCancel={() => setIsProfileDialogOpen(false)}
-          />
+          <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4">
+            <CompanyProfileForm
+              companyProfile={profileToEdit}
+              onSuccess={handleProfileSaved}
+              onCancel={() => setIsProfileDialogOpen(false)}
+            />
+          </div>
         </DialogContent>
       </Dialog>
 
@@ -142,6 +144,22 @@ export function CompanyProfilesCard() {
                         Prefix: {profile.invoicePrefix}
                       </CardDescription>
                     )}
+                    <div className="pt-2 flex flex-wrap gap-1.5">
+                      {profile.vatNumber && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-muted text-muted-foreground">
+                          VAT: {profile.vatNumber}
+                        </span>
+                      )}
+                      {profile.onlinePaymentsEnabled && profile.stripeSecretKey ? (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                          Stripe {profile.stripeMode === 'test' ? 'Test' : 'Live'} Active
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-amber-50 text-amber-700">
+                          Online Pay Off
+                        </span>
+                      )}
+                    </div>
                   </CardHeader>
                   <CardFooter className="bg-muted/40 p-2 flex justify-end gap-1.5 border-t">
                     <Button

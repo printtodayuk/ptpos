@@ -25,6 +25,8 @@ function buildDocumentEmailHtml({
   companyProfile,
   customMessage,
   includeBankDetails,
+  paymentUrl,
+  showPayButton,
 }: {
   documentLabel: string;
   documentNumber: string;
@@ -35,6 +37,8 @@ function buildDocumentEmailHtml({
   companyProfile?: CompanyProfile | null;
   customMessage: string;
   includeBankDetails: boolean;
+  paymentUrl?: string | null;
+  showPayButton?: boolean;
 }): string {
   const companyName = escapeHtml(companyProfile?.name || 'Print Today');
   const safeDocNumber = escapeHtml(documentNumber || '');
@@ -56,14 +60,51 @@ function buildDocumentEmailHtml({
     )
     .join('');
 
+  const structuredBankLines = [
+    companyProfile?.bankPayeeName ? `Please make payments to ${companyProfile.bankPayeeName}.` : '',
+    companyProfile?.bankAccountNumber ? `Account Number: ${companyProfile.bankAccountNumber}` : '',
+    [
+      companyProfile?.bankSortCode ? `Sort Code: ${companyProfile.bankSortCode}` : '',
+      companyProfile?.bankSwiftCode ? `SWIFT Code: ${companyProfile.bankSwiftCode}` : '',
+    ]
+      .filter(Boolean)
+      .join('  '),
+    companyProfile?.bankIban ? `IBAN: ${companyProfile.bankIban}` : '',
+    companyProfile?.bankDetails || '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const payButtonHtml =
+    paymentUrl && showPayButton
+      ? `
+      <div style="margin-top:22px;text-align:center;">
+        <a href="${escapeHtml(paymentUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:14px 28px;border-radius:10px;background-color:#0078C8;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;letter-spacing:0.01em;">
+          Pay Now Online (${totalFormatted})
+        </a>
+        <div style="margin-top:8px;font-size:11px;color:#64748b;">
+          Pay securely with Apple Pay, Google Pay, or Debit/Credit Card
+        </div>
+      </div>
+    `
+      : paymentUrl
+      ? `
+      <div style="margin-top:18px;text-align:center;">
+        <a href="${escapeHtml(paymentUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:10px 22px;border-radius:10px;background-color:#f1f5f9;color:#0078C8;border:1px solid #cbd5e1;font-size:13px;font-weight:700;text-decoration:none;">
+          View Invoice Online
+        </a>
+      </div>
+    `
+      : '';
+
   const bankHtml =
-    includeBankDetails && companyProfile?.bankDetails
+    includeBankDetails && structuredBankLines
       ? `
       <div style="margin-top:20px;padding:14px 16px;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
         <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#475569;margin-bottom:6px;">
           Payment &amp; Bank Details
         </div>
-        <div style="font-size:13px;line-height:1.55;color:#0f172a;white-space:pre-wrap;">${escapeHtml(companyProfile.bankDetails)}</div>
+        <div style="font-size:13px;line-height:1.55;color:#0f172a;white-space:pre-wrap;">${escapeHtml(structuredBankLines)}</div>
       </div>
     `
       : '';
@@ -129,6 +170,8 @@ function buildDocumentEmailHtml({
                 </tr>
               </table>
 
+              ${payButtonHtml}
+
               ${bankHtml}
 
               <div style="margin-top:20px;padding:12px 14px;background-color:#eef2ff;border-radius:8px;font-size:12px;color:#3730a3;font-weight:600;">
@@ -169,10 +212,12 @@ export function buildInvoiceEmailHtml({
   invoice,
   companyProfile,
   customMessage,
+  paymentUrl,
 }: {
   invoice: Invoice;
   companyProfile?: CompanyProfile | null;
   customMessage: string;
+  paymentUrl?: string | null;
 }): string {
   const total = Number(invoice.totalAmount || 0);
   const paid =
@@ -187,12 +232,15 @@ export function buildInvoiceEmailHtml({
       : Math.max(0, Number((total - paid).toFixed(2)));
 
   return buildDocumentEmailHtml({
-    documentLabel: 'INVOICE',
+    documentLabel: 'TAX INVOICE',
     documentNumber: invoice.invoiceId,
     amountLabel: paid > 0 ? 'Amount Due' : 'Amount Due / Total',
     totalAmount: paid > 0 ? due : total,
     summaryRows: [
       { label: 'Invoice Number', value: invoice.invoiceId },
+      ...(invoice.reference || invoice.jobId
+        ? [{ label: 'Reference', value: String(invoice.reference || invoice.jobId) }]
+        : []),
       { label: 'Issue Date', value: invoice.date ? format(new Date(invoice.date), 'dd MMM yyyy') : '-' },
       { label: 'Due Date', value: invoice.dueDate ? format(new Date(invoice.dueDate), 'dd MMM yyyy') : '-' },
       { label: 'Invoice Total', value: `£${total.toFixed(2)}` },
@@ -208,6 +256,8 @@ export function buildInvoiceEmailHtml({
     companyProfile,
     customMessage,
     includeBankDetails: true,
+    paymentUrl,
+    showPayButton: due > 0 && invoice.status !== 'Paid',
   });
 }
 

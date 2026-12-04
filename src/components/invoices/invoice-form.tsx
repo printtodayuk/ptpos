@@ -47,6 +47,10 @@ export function InvoiceForm({ companyProfiles, invoiceToEdit, jobSheetToInvoice,
             return {
                 ...invoiceToEdit,
                 companyName: invoiceToEdit.companyName || '',
+                clientEmail: invoiceToEdit.clientEmail || '',
+                shipToName: invoiceToEdit.shipToName || '',
+                shipToAddress: invoiceToEdit.shipToAddress || '',
+                reference: invoiceToEdit.reference || invoiceToEdit.jobId || '',
                 date: new Date(invoiceToEdit.date),
                 dueDate: new Date(invoiceToEdit.dueDate),
             };
@@ -75,7 +79,11 @@ export function InvoiceForm({ companyProfiles, invoiceToEdit, jobSheetToInvoice,
                 companyProfileId: defaultProfileId,
                 clientName: jobSheetToInvoice.clientName || '',
                 companyName: jobSheetToInvoice.companyName || '',
+                clientEmail: '',
                 clientAddress: jobSheetToInvoice.clientDetails || [jobSheetToInvoice.companyName, jobSheetToInvoice.clientName].filter(Boolean).join('\n'),
+                shipToName: '',
+                shipToAddress: '',
+                reference: jobSheetToInvoice.jobId || '',
                 date: new Date(),
                 dueDate: addDays(new Date(), 30),
                 items: (jobSheetToInvoice.jobItems || []).map(item => ({
@@ -103,7 +111,11 @@ export function InvoiceForm({ companyProfiles, invoiceToEdit, jobSheetToInvoice,
             companyProfileId: companyProfiles[0]?.id || '',
             clientName: '',
             companyName: '',
+            clientEmail: '',
             clientAddress: '',
+            shipToName: '',
+            shipToAddress: '',
+            reference: '',
             date: new Date(),
             dueDate: addDays(new Date(), 30),
             items: [{ description: '', quantity: 1, price: 0, vatApplied: false }],
@@ -170,6 +182,9 @@ export function InvoiceForm({ companyProfiles, invoiceToEdit, jobSheetToInvoice,
             // Only fill if address is empty. This prevents overwriting existing invoice data on load
             // while allowing users to "re-add" by clearing the field first.
             if (!currentAddress || currentAddress.trim() === '') {
+                if (match.email && !form.getValues('clientEmail')) {
+                    form.setValue('clientEmail', match.email);
+                }
                 form.setValue('companyName', match.companyName || '');
                 
                 const details = [
@@ -368,10 +383,54 @@ export function InvoiceForm({ companyProfiles, invoiceToEdit, jobSheetToInvoice,
                     </div>
                 </div>
 
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="clientEmail" className="font-bold text-xs uppercase tracking-wider text-blue-900 dark:text-blue-300">Client Email (Optional)</Label>
+                        <Input
+                            id="clientEmail"
+                            type="email"
+                            {...form.register('clientEmail')}
+                            placeholder="client@example.com"
+                            className="rounded-2xl h-11 bg-white/90 dark:bg-slate-900/90 border-blue-200/80"
+                        />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="reference" className="font-bold text-xs uppercase tracking-wider text-blue-900 dark:text-blue-300">Reference / Job ID (Optional)</Label>
+                        <Input
+                            id="reference"
+                            {...form.register('reference')}
+                            placeholder="e.g. JID1930 or PO Ref"
+                            className="rounded-2xl h-11 bg-white/90 dark:bg-slate-900/90 border-blue-200/80"
+                        />
+                    </div>
+                </div>
+
                 <div className="space-y-2">
-                    <Label htmlFor="clientAddress" className="font-bold text-xs uppercase tracking-wider text-blue-900 dark:text-blue-300">Client Details (Address, Phone, Email...)</Label>
-                    <Textarea id="clientAddress" {...form.register('clientAddress')} rows={3} placeholder="Manual entry allowed. Will not affect contact list." className="rounded-2xl bg-white/90 dark:bg-slate-900/90 border-blue-200/80"/>
+                    <Label htmlFor="clientAddress" className="font-bold text-xs uppercase tracking-wider text-blue-900 dark:text-blue-300">Bill To Address &amp; Details</Label>
+                    <Textarea id="clientAddress" {...form.register('clientAddress')} rows={3} placeholder="Billing street, city, postcode..." className="rounded-2xl bg-white/90 dark:bg-slate-900/90 border-blue-200/80"/>
                     {form.formState.errors.clientAddress && <p className="text-sm text-destructive font-semibold">{form.formState.errors.clientAddress.message}</p>}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-blue-200/60">
+                    <div className="space-y-2">
+                        <Label htmlFor="shipToName" className="font-bold text-xs uppercase tracking-wider text-blue-900 dark:text-blue-300">Ship To Name (Leave blank to mirror Bill To)</Label>
+                        <Input
+                            id="shipToName"
+                            {...form.register('shipToName')}
+                            placeholder="Same as Bill To if blank"
+                            className="rounded-2xl h-11 bg-white/90 dark:bg-slate-900/90 border-blue-200/80"
+                        />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="shipToAddress" className="font-bold text-xs uppercase tracking-wider text-blue-900 dark:text-blue-300">Ship To Address (Optional)</Label>
+                        <Textarea
+                            id="shipToAddress"
+                            {...form.register('shipToAddress')}
+                            rows={2}
+                            placeholder="Same as Bill To if blank"
+                            className="rounded-2xl bg-white/90 dark:bg-slate-900/90 border-blue-200/80"
+                        />
+                    </div>
                 </div>
             </div>
 

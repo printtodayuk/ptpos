@@ -17,6 +17,7 @@ import {
   limit,
   runTransaction,
 } from 'firebase/firestore';
+import crypto from 'crypto';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import type { CompanyProfile, Invoice, InvoiceStatus } from '@/lib/types';
@@ -54,6 +55,7 @@ export async function saveCompanyProfile(
       });
     }
     revalidatePath('/invoice-generator');
+    revalidatePath('/admin');
     return { success: true };
   } catch (error) {
     return { success: false, message: error instanceof Error ? error.message : 'An error occurred.' };
@@ -224,11 +226,16 @@ export async function saveInvoice(
     if (data.id) {
       // Update existing
       const invoiceRef = doc(db, 'invoices', data.id);
+      const existingSnap = await getDoc(invoiceRef);
+      if (existingSnap.exists() && !existingSnap.data().paymentToken) {
+        dataToSave.paymentToken = crypto.randomBytes(20).toString('hex');
+      }
       await updateDoc(invoiceRef, dataToSave);
     } else {
       // Create new
       const newInvoiceId = await getNextInvoiceId(validatedData.data.companyProfileId);
       dataToSave.invoiceId = newInvoiceId;
+      dataToSave.paymentToken = crypto.randomBytes(20).toString('hex');
       dataToSave.createdAt = serverTimestamp();
 
       await addDoc(collection(db, 'invoices'), dataToSave);
@@ -306,6 +313,23 @@ export async function setInvoiceStatus(id: string, status: InvoiceStatus) {
         return { success: true };
     } catch (error) {
         return { success: false, message: 'Could not update invoice status.' };
+    }
+}
+
+export async function ensureInvoicePaymentToken(invoiceId: string): Promise<string | null> {
+    if (!invoiceId) return null;
+    try {
+        const invoiceRef = doc(db, 'invoices', invoiceId);
+        const snap = await getDoc(invoiceRef);
+        if (!snap.exists()) return null;
+        const existing = snap.data().paymentToken;
+        if (existing && typeof existing === 'string') return existing;
+        const token = crypto.randomBytes(20).toString('hex');
+        await updateDoc(invoiceRef, { paymentToken: token });
+        return token;
+    } catch (error) {
+        console.error('Error ensuring payment token:', error);
+        return null;
     }
 }
 

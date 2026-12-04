@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { z } from 'zod';
@@ -53,9 +54,20 @@ export async function POST(req: NextRequest) {
     }
 
     const invData = invoiceSnap.data();
+    let paymentToken = invData.paymentToken as string | undefined;
+    if (!paymentToken) {
+      paymentToken = crypto.randomBytes(20).toString('hex');
+      await updateDoc(invoiceRef, { paymentToken });
+    }
+
+    const baseUrl =
+      (process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/+$/, '') || req.nextUrl.origin;
+    const paymentUrl = `${baseUrl}/pay/${paymentToken}`;
+
     const invoice: Invoice = {
       ...(invData as Omit<Invoice, 'id' | 'date' | 'dueDate'>),
       id: invoiceSnap.id,
+      paymentToken,
       date: invData.date?.toDate ? invData.date.toDate().toISOString() : invData.date,
       dueDate: invData.dueDate?.toDate ? invData.dueDate.toDate().toISOString() : invData.dueDate,
     };
@@ -72,6 +84,7 @@ export async function POST(req: NextRequest) {
       invoice,
       companyProfile,
       customMessage: message,
+      paymentUrl,
     });
 
     const transporter = createSmtpTransport(smtp);
