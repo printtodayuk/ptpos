@@ -150,9 +150,13 @@ export function CompanyProfilesCard() {
                           VAT: {profile.vatNumber}
                         </span>
                       )}
-                      {profile.onlinePaymentsEnabled && profile.stripeSecretKey ? (
+                      {profile.onlinePaymentsEnabled && profile.stripeConfigured ? (
                         <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                          Stripe {profile.stripeMode === 'test' ? 'Test' : 'Live'} Active
+                          Stripe {profile.stripeMode === 'test' ? 'Test' : 'Live'} Active ({profile.stripeEnvSlot || 'PT'})
+                        </span>
+                      ) : profile.onlinePaymentsEnabled ? (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                          Env Key Missing ({profile.stripeEnvSlot || 'PT'})
                         </span>
                       ) : (
                         <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-amber-50 text-amber-700">

@@ -124,6 +124,25 @@ export async function uploadEmployeeDocumentToS3({
   });
 }
 
+export async function uploadCompanyLogoToS3({
+  buffer,
+  fileName,
+  contentType,
+  companyName,
+}: {
+  buffer: Buffer;
+  fileName: string;
+  contentType: string;
+  companyName?: string;
+}): Promise<{ key: string; url: string }> {
+  return uploadFileToEposS3({
+    buffer,
+    fileName,
+    contentType,
+    subFolder: `logos/${companyName || 'company'}`,
+  });
+}
+
 export async function deleteS3Object(key?: string | null): Promise<void> {
   if (!key || !key.startsWith('epos/')) return;
   try {

@@ -13,6 +13,7 @@ import {
   updateDoc,
   doc,
   deleteDoc,
+  deleteField,
   where,
   limit,
   runTransaction,
@@ -24,6 +25,8 @@ import type { CompanyProfile, Invoice, InvoiceStatus } from '@/lib/types';
 import { CompanyProfileSchema, InvoiceSchema } from '@/lib/types';
 import { db } from '@/lib/firebase';
 import { computeInvoicePaymentFields } from './invoice-sync';
+import { deleteInvoiceCascade } from './server-actions-cascade-delete';
+import { getStripeEnvStatus, resolveStripeEnvSlot } from './stripe-config';
 
 const CreateCompanyProfileSchema = CompanyProfileSchema.omit({ id: true, createdAt: true });
 const CreateInvoiceSchema = InvoiceSchema.omit({ id: true, invoiceId: true, createdAt: true });
@@ -43,14 +46,33 @@ export async function saveCompanyProfile(
   }
 
   try {
+    // Strip any secret keys & computed flags so secrets are NEVER written to Firestore
+    const {
+      stripeSecretKey: _ignoredSecret,
+      stripeWebhookSecret: _ignoredWebhook,
+      stripePublishableKey: _ignoredPub,
+      stripeConfigured: _ignoredCfg,
+      stripeWebhookConfigured: _ignoredWhCfg,
+      ...safeData
+    } = validatedData.data;
+
+    const resolvedSlot = resolveStripeEnvSlot(safeData);
+
     if (data.id) {
-      // Update existing
+      // Update existing and purge any legacy secret keys previously stored in Firestore
       const profileRef = doc(db, 'companyProfiles', data.id);
-      await updateDoc(profileRef, validatedData.data);
+      await updateDoc(profileRef, {
+        ...safeData,
+        stripeEnvSlot: resolvedSlot,
+        stripeSecretKey: deleteField(),
+        stripeWebhookSecret: deleteField(),
+        stripePublishableKey: deleteField(),
+      });
     } else {
-      // Create new
+      // Create new without any Stripe secret fields
       await addDoc(collection(db, 'companyProfiles'), {
-        ...validatedData.data,
+        ...safeData,
+        stripeEnvSlot: resolvedSlot,
         createdAt: serverTimestamp(),
       });
     }
@@ -66,12 +88,20 @@ export async function getCompanyProfiles(): Promise<CompanyProfile[]> {
   try {
     const q = query(collection(db, 'companyProfiles'), orderBy('createdAt', 'desc'));
     const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => {
-        const data = doc.data();
+    return snapshot.docs.map(docSnap => {
+        const data = docSnap.data();
         const createdAt = data.createdAt;
+        const envStatus = getStripeEnvStatus(data as Partial<CompanyProfile>);
         return {
             ...data,
-            id: doc.id,
+            id: docSnap.id,
+            stripeEnvSlot: envStatus.slot,
+            // Never send any secret keys to the client browser
+            stripePublishableKey: '',
+            stripeSecretKey: '',
+            stripeWebhookSecret: '',
+            stripeConfigured: envStatus.secretKeyConfigured,
+            stripeWebhookConfigured: envStatus.webhookSecretConfigured,
             createdAt: createdAt?.toDate ? createdAt.toDate().toISOString() : (createdAt ? String(createdAt) : null),
         } as CompanyProfile;
     });
@@ -295,14 +325,8 @@ export async function getInvoices(): Promise<Invoice[]> {
     }
 }
 
-export async function deleteInvoice(id: string) {
-    try {
-        await deleteDoc(doc(db, 'invoices', id));
-        revalidatePath('/invoice-generator');
-        return { success: true };
-    } catch (error) {
-        return { success: false, message: 'Could not delete invoice.' };
-    }
+export async function deleteInvoice(id: string, options?: { cascade?: boolean }) {
+    return deleteInvoiceCascade(id, options?.cascade ?? false);
 }
 
 export async function setInvoiceStatus(id: string, status: InvoiceStatus) {

@@ -8,6 +8,7 @@ import {
   recordOnlineInvoicePayment,
   resolveStripePaymentMethod,
 } from '@/lib/stripe-reconciliation';
+import { getCompanyStripeCredentials } from '@/lib/stripe-config';
 import type { CompanyProfile } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -28,9 +29,12 @@ export async function POST(
     }
 
     const company = profileSnap.data() as CompanyProfile;
-    if (!company.stripeSecretKey || !company.stripeWebhookSecret) {
+    const stripeCreds = getCompanyStripeCredentials(company);
+    if (!stripeCreds.secretKey || !stripeCreds.webhookSecret) {
       return NextResponse.json(
-        { error: 'Stripe keys or webhook secret not configured for this company.' },
+        {
+          error: `Stripe server environment variables (${stripeCreds.secretEnvName} / ${stripeCreds.webhookEnvName}) are not configured.`,
+        },
         { status: 400 }
       );
     }
@@ -41,14 +45,14 @@ export async function POST(
     }
 
     const rawBody = await req.text();
-    const stripe = new Stripe(company.stripeSecretKey.trim());
+    const stripe = new Stripe(stripeCreds.secretKey);
 
     let event: Stripe.Event;
     try {
       event = stripe.webhooks.constructEvent(
         rawBody,
         signature,
-        company.stripeWebhookSecret.trim()
+        stripeCreds.webhookSecret
       );
     } catch (sigErr) {
       console.error('Stripe webhook signature verification failed:', sigErr);
@@ -70,7 +74,7 @@ export async function POST(
               : session.payment_intent?.id || session.id;
 
           const feeDetails = await fetchStripeFeeDetails(
-            company.stripeSecretKey,
+            stripeCreds.secretKey,
             paymentIntentId
           );
 
@@ -98,7 +102,7 @@ export async function POST(
 
       if (invoiceDocId && paymentIntentId && charge.balance_transaction) {
         const feeDetails = await fetchStripeFeeDetails(
-          company.stripeSecretKey,
+          stripeCreds.secretKey,
           paymentIntentId
         );
         if (feeDetails && feeDetails.feeGbp > 0) {

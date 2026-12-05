@@ -2,11 +2,131 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // For this simplified app, allow reads and writes to all collections
-    // to prevent permission errors during development.
-    // In a production app, you would secure this.
-    match /{document=**} {
+
+    // Helper: strictly forbid storing Stripe secret keys or webhook signing secrets in Firestore
+    function hasNoStripeSecrets(data) {
+      return !('stripeSecretKey' in data && data.stripeSecretKey != null && data.stripeSecretKey != '')
+          && !('stripeWebhookSecret' in data && data.stripeWebhookSecret != null && data.stripeWebhookSecret != '');
+    }
+
+    // NOTE ON ARCHITECTURE:
+    // This app currently connects from Next.js Server Actions / API routes via the Firebase Web SDK
+    // without Firebase Auth (request.auth == null). Therefore:
+    //  1. All Stripe secret keys & webhook signing secrets live ONLY in server .env (never in Firestore).
+    //  2. Wildcard access is REMOVED (unknown collections are default-denied).
+    //  3. Critical collections enforce schema guards, non-decreasing counters, and immutable Stripe locks.
+    //  4. Once server actions are migrated to firebase-admin (with a service account in Vercel .env),
+    //     replace `true` below with `false` (except any authenticated browser listeners).
+
+    match /companyProfiles/{profileId} {
+      allow read, delete: if true;
+      allow create, update: if hasNoStripeSecrets(request.resource.data);
+    }
+
+    // Atomic ID counters: readable & monotonically increasing only, never deletable
+    match /counters/{counterId} {
+      allow read: if true;
+      allow create: if request.resource.data.count is number
+                    && request.resource.data.count >= 0;
+      allow update: if request.resource.data.count is number
+                    && request.resource.data.count >= 0
+                    && (!('count' in resource.data) || request.resource.data.count >= resource.data.count);
+      allow delete: if false;
+    }
+
+    // Immutable Stripe payment & fee idempotency locks (prevents duplicate webhook/redirect replay)
+    match /stripePaymentLocks/{lockId} {
+      allow read: if true;
+      allow create: if request.resource.data.paymentIntentId is string
+                    && request.resource.data.paymentIntentId.size() > 0;
+      allow update, delete: if false;
+    }
+
+    match /stripeFeeLocks/{lockId} {
+      allow read: if true;
+      allow create: if request.resource.data.paymentIntentId is string
+                    && request.resource.data.paymentIntentId.size() > 0;
+      allow update, delete: if false;
+    }
+
+    // Core POS / ERP collections (explicit allowlist with basic integrity guards)
+    match /transactions/{txId} {
+      allow read, delete: if true;
+      allow create, update: if (!('paidAmount' in request.resource.data)
+                            || (request.resource.data.paidAmount is number && request.resource.data.paidAmount >= 0));
+    }
+
+    match /invoices/{invoiceId} {
+      allow read, delete: if true;
+      allow create, update: if (!('totalAmount' in request.resource.data)
+                            || (request.resource.data.totalAmount is number && request.resource.data.totalAmount >= 0));
+    }
+
+    match /jobSheets/{jobSheetId} {
       allow read, write: if true;
+    }
+
+    match /quotations/{quotationId} {
+      allow read, write: if true;
+    }
+
+    match /expenses/{expenseId} {
+      allow read, delete: if true;
+      allow create, update: if (!('totalAmount' in request.resource.data)
+                            || (request.resource.data.totalAmount is number && request.resource.data.totalAmount >= 0));
+    }
+
+    match /purchaseOrders/{poId} {
+      allow read, write: if true;
+    }
+
+    match /suppliers/{supplierId} {
+      allow read, write: if true;
+    }
+
+    match /contacts/{contactId} {
+      allow read, write: if true;
+    }
+
+    match /operators/{operatorId} {
+      allow read, write: if true;
+    }
+
+    match /employees/{employeeId} {
+      allow read, write: if true;
+    }
+
+    match /employeeDocuments/{docId} {
+      allow read, write: if true;
+    }
+
+    match /leaveRequests/{requestId} {
+      allow read, write: if true;
+    }
+
+    match /timeRecords/{recordId} {
+      allow read, write: if true;
+    }
+
+    match /tasks/{taskId} {
+      allow read, write: if true;
+    }
+
+    match /taskTypes/{typeId} {
+      allow read, write: if true;
+    }
+
+    match /notices/{noticeId} {
+      allow read, write: if true;
+    }
+
+    match /settings/{settingId} {
+      allow read, write: if true;
+    }
+
+    // Default-deny every other collection/subcollection
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

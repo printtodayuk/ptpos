@@ -247,14 +247,21 @@ export const CompanyProfileSchema = z.object({
   defaultNotes: z.string().optional(),
   footerText: z.string().optional(),
   // Per-Company Online Payment Gateway (Stripe: Apple Pay, Google Pay, Card)
+  // Secret keys are strictly stored in server-only environment variables (STRIPE_<SLOT>_SECRET_KEY / STRIPE_<SLOT>_WEBHOOK_SECRET)
   onlinePaymentsEnabled: z.boolean().optional().default(false),
   stripeMode: z.enum(['test', 'live']).optional().default('live'),
+  stripeEnvSlot: z.enum(['PT', 'TA', 'ST']).optional(),
+  // Legacy fields kept optional only for schema compatibility — never persisted to Firestore or returned to clients
   stripePublishableKey: z.string().optional().or(z.literal('')),
   stripeSecretKey: z.string().optional().or(z.literal('')),
   stripeWebhookSecret: z.string().optional().or(z.literal('')),
+  // Read-only server-computed status flags (never persisted to Firestore)
+  stripeConfigured: z.boolean().optional(),
+  stripeWebhookConfigured: z.boolean().optional(),
   onlinePaymentMethodLabel: z.enum(paymentMethods).optional().default('Card Payment'),
   createdAt: z.any().optional(),
 });
+export type StripeEnvSlot = 'PT' | 'TA' | 'ST';
 export type CompanyProfile = z.infer<typeof CompanyProfileSchema>;
 
 

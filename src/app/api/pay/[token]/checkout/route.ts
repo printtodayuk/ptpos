@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/firestore';
 import Stripe from 'stripe';
 import { db } from '@/lib/firebase';
+import { getCompanyStripeCredentials } from '@/lib/stripe-config';
 import type { CompanyProfile } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -57,7 +58,8 @@ export async function POST(
     }
 
     const company = profileSnap.data() as CompanyProfile;
-    if (!company.onlinePaymentsEnabled || !company.stripeSecretKey) {
+    const stripeCreds = getCompanyStripeCredentials(company);
+    if (!company.onlinePaymentsEnabled || !stripeCreds.secretKey) {
       return NextResponse.json(
         {
           success: false,
@@ -67,7 +69,7 @@ export async function POST(
       );
     }
 
-    const stripe = new Stripe(company.stripeSecretKey.trim());
+    const stripe = new Stripe(stripeCreds.secretKey);
     const amountPence = Math.round(dueAmount * 100);
     if (amountPence < 30) {
       return NextResponse.json(

@@ -39,7 +39,7 @@ import { TransactionSchema } from '@/lib/types';
 import { db } from '@/lib/firebase';
 import { startOfDay, endOfDay, parseISO, isValid } from 'date-fns';
 import { getLondonDateString } from '@/lib/london-time';
-import { syncLinkedInvoicesFromJobSheet } from './invoice-sync';
+import { syncLinkedInvoicesFromJobSheet, computeInvoicePaymentFields } from './invoice-sync';
 
 const CreateTransactionSchema = TransactionSchema.omit({
   id: true,
@@ -52,18 +52,44 @@ const UpdateTransactionSchema = CreateTransactionSchema.omit({
     checkedBy: true,
 });
 
-export async function getNextTransactionId(): Promise<string> {
-    const q = query(collection(db, 'transactions'), orderBy('transactionId', 'desc'), limit(1));
-    const querySnapshot = await getDocs(q);
-
-    if (querySnapshot.empty) {
-        return 'TID0001';
+async function scanMaxExistingTransactionNumber(): Promise<number> {
+    let maxNum = 0;
+    try {
+        const snap = await getDocs(collection(db, 'transactions'));
+        snap.docs.forEach((d) => {
+            const tid = d.data().transactionId as string | undefined;
+            if (tid) {
+                const parsed = parseInt(tid.replace(/^TID/i, ''), 10);
+                if (!isNaN(parsed) && parsed > maxNum) {
+                    maxNum = parsed;
+                }
+            }
+        });
+    } catch (err) {
+        console.error('Error scanning existing transactions for TID counter:', err);
     }
+    return maxNum;
+}
 
-    const lastId = querySnapshot.docs[0].data().transactionId as string;
-    const lastNumber = parseInt(lastId.replace('TID', ''), 10);
-    const newNumber = lastNumber + 1;
-    return `TID${String(newNumber).padStart(4, '0')}`;
+export async function getNextTransactionId(): Promise<string> {
+    const counterRef = doc(db, 'counters', 'transactions');
+    const preCheck = await getDoc(counterRef);
+    const seedMax = preCheck.exists() ? 0 : await scanMaxExistingTransactionNumber();
+
+    const nextNum = await runTransaction(db, async (tx) => {
+        const counterSnap = await tx.get(counterRef);
+        if (!counterSnap.exists()) {
+            const initialCount = seedMax + 1;
+            tx.set(counterRef, { count: initialCount });
+            return initialCount;
+        }
+        const currentCount = Number(counterSnap.data().count) || 0;
+        const incremented = currentCount + 1;
+        tx.update(counterRef, { count: incremented });
+        return incremented;
+    });
+
+    return `TID${String(nextNum).padStart(4, '0')}`;
 }
 
 async function updateJobSheetPaymentStatus(jobId: string, transactionIdToExclude: string | null = null) {
@@ -128,33 +154,138 @@ export async function addTransaction(
   }
 
   try {
-    const newTransactionId = await getNextTransactionId();
-    
     const dateInput = validatedData.data.date;
     const dateObj = dateInput instanceof Date ? dateInput : new Date(dateInput);
+    const paidAmount = Number(validatedData.data.paidAmount) || 0;
 
-    const docRef = await addDoc(collection(db, 'transactions'), {
-      ...validatedData.data,
-      transactionId: newTransactionId,
-      date: Timestamp.fromDate(dateObj),
-      createdAt: serverTimestamp(),
-      adminChecked: false,
-      checkedBy: null,
-      jid: validatedData.data.jid || null,
-    });
-    
-    if (data.jid) {
-        await updateJobSheetPaymentStatus(data.jid);
+    // Pre-resolve counter seed & linked documents before entering atomic transaction
+    const counterRef = doc(db, 'counters', 'transactions');
+    const counterPreCheck = await getDoc(counterRef);
+    const seedMax = counterPreCheck.exists() ? 0 : await scanMaxExistingTransactionNumber();
+
+    let jobSheetRef: ReturnType<typeof doc> | null = null;
+    const linkedInvoiceRefsMap = new Map<string, ReturnType<typeof doc>>();
+
+    if (validatedData.data.jid) {
+      const jsSnap = await getDocs(
+        query(collection(db, 'jobSheets'), where('jobId', '==', validatedData.data.jid), limit(1))
+      );
+      if (!jsSnap.empty) {
+        const jsDoc = jsSnap.docs[0];
+        jobSheetRef = jsDoc.ref;
+        const jsData = jsDoc.data();
+
+        const [byDocId, byJobId, byInvNum] = await Promise.all([
+          getDocs(query(collection(db, 'invoices'), where('jobSheetId', '==', jsDoc.id))),
+          getDocs(query(collection(db, 'invoices'), where('jobId', '==', validatedData.data.jid))),
+          jsData.invoiceNumber
+            ? getDocs(query(collection(db, 'invoices'), where('invoiceId', '==', jsData.invoiceNumber)))
+            : Promise.resolve(null),
+        ]);
+
+        byDocId.docs.forEach((d) => linkedInvoiceRefsMap.set(d.id, d.ref));
+        byJobId.docs.forEach((d) => linkedInvoiceRefsMap.set(d.id, d.ref));
+        byInvNum?.docs.forEach((d) => linkedInvoiceRefsMap.set(d.id, d.ref));
+      }
     }
 
-    const newDocSnap = await getDoc(docRef);
+    if (validatedData.data.invoiceNumber) {
+      const invByNum = await getDocs(
+        query(collection(db, 'invoices'), where('invoiceId', '==', validatedData.data.invoiceNumber))
+      );
+      invByNum.docs.forEach((d) => linkedInvoiceRefsMap.set(d.id, d.ref));
+    }
+
+    const linkedInvoiceRefs = Array.from(linkedInvoiceRefsMap.values());
+    const newTxRef = doc(collection(db, 'transactions'));
+
+    // Atomic multi-document commit: counter + transaction + linked Job Sheet + linked Invoices
+    const newTransactionId = await runTransaction(db, async (tx) => {
+      // 1. READ PHASE (all reads before any write)
+      const counterSnap = await tx.get(counterRef);
+      const jsSnap = jobSheetRef ? await tx.get(jobSheetRef) : null;
+      const invSnaps = await Promise.all(linkedInvoiceRefs.map((ref) => tx.get(ref)));
+
+      // 2. COMPUTE NEXT TID
+      let nextCount: number;
+      if (!counterSnap.exists()) {
+        nextCount = seedMax + 1;
+        tx.set(counterRef, { count: nextCount });
+      } else {
+        nextCount = (Number(counterSnap.data().count) || 0) + 1;
+        tx.update(counterRef, { count: nextCount });
+      }
+      const allocatedTid = `TID${String(nextCount).padStart(4, '0')}`;
+
+      // 3. WRITE TRANSACTION
+      tx.set(newTxRef, {
+        ...validatedData.data,
+        transactionId: allocatedTid,
+        date: Timestamp.fromDate(dateObj),
+        createdAt: serverTimestamp(),
+        adminChecked: false,
+        checkedBy: null,
+        jid: validatedData.data.jid || null,
+      });
+
+      // 4. ATOMICALLY UPDATE LINKED JOB SHEET & INVOICES
+      if (jsSnap && jsSnap.exists() && jobSheetRef) {
+        const jsData = jsSnap.data() as Omit<JobSheet, 'id'>;
+        const jsTotal = Number(jsData.totalAmount) || 0;
+        const jsNewPaid = Number(((Number(jsData.paidAmount) || 0) + paidAmount).toFixed(2));
+        const jsNewDue = Math.max(0, Number((jsTotal - jsNewPaid).toFixed(2)));
+
+        let jsPaymentStatus: PaymentStatus = 'Unpaid';
+        if (jsNewDue <= 0 && (jsTotal > 0 || jsNewPaid > 0)) {
+          jsPaymentStatus = 'Paid';
+        } else if (jsNewPaid > 0) {
+          jsPaymentStatus = 'Partially Paid';
+        }
+
+        tx.update(jobSheetRef, {
+          paidAmount: jsNewPaid,
+          dueAmount: jsNewDue,
+          paymentStatus: jsPaymentStatus,
+        });
+
+        for (const invSnap of invSnaps) {
+          if (!invSnap.exists()) continue;
+          const invData = invSnap.data();
+          const invTotal = Number(invData.totalAmount) || jsTotal;
+          const computed = computeInvoicePaymentFields(invTotal, jsNewPaid, invData.status);
+          tx.update(invSnap.ref, {
+            paidAmount: computed.paidAmount,
+            dueAmount: computed.dueAmount,
+            status: computed.status,
+          });
+        }
+      } else if (invSnaps.length > 0) {
+        // Standalone invoice payment (no linked Job Sheet)
+        for (const invSnap of invSnaps) {
+          if (!invSnap.exists()) continue;
+          const invData = invSnap.data();
+          const invTotal = Number(invData.totalAmount) || 0;
+          const invNewPaid = Number(((Number(invData.paidAmount) || 0) + paidAmount).toFixed(2));
+          const computed = computeInvoicePaymentFields(invTotal, invNewPaid, invData.status);
+          tx.update(invSnap.ref, {
+            paidAmount: computed.paidAmount,
+            dueAmount: computed.dueAmount,
+            status: computed.status,
+          });
+        }
+      }
+
+      return allocatedTid;
+    });
+
+    const newDocSnap = await getDoc(newTxRef);
     const newDocData = newDocSnap.data();
 
     let newTransaction: Transaction | null = null;
     if (newDocData) {
       newTransaction = {
         ...(newDocData as Omit<Transaction, 'id' | 'date' | 'createdAt'>),
-        id: docRef.id,
+        id: newTxRef.id,
         transactionId: newTransactionId,
         date: (newDocData.date as Timestamp)?.toDate ? (newDocData.date as Timestamp).toDate() : new Date(newDocData.date),
         createdAt: (newDocData.createdAt as Timestamp)?.toDate ? (newDocData.createdAt as Timestamp).toDate() : new Date(), 
@@ -166,6 +297,7 @@ export async function addTransaction(
     revalidatePath('/reporting');
     revalidatePath('/admin');
     revalidatePath('/job-sheet');
+    revalidatePath('/invoice-generator');
 
     return { 
       success: true, 
@@ -637,6 +769,44 @@ export async function searchTransactions(
 }
 
 
+async function recalculateStandaloneInvoicePayment(
+    invoiceNumber: string,
+    transactionIdToExclude: string | null = null
+) {
+    if (!invoiceNumber) return;
+    try {
+        const invSnap = await getDocs(
+            query(collection(db, 'invoices'), where('invoiceId', '==', invoiceNumber), limit(1))
+        );
+        if (invSnap.empty) return;
+
+        const invDoc = invSnap.docs[0];
+        const invData = invDoc.data();
+
+        const txSnap = await getDocs(
+            query(collection(db, 'transactions'), where('invoiceNumber', '==', invoiceNumber))
+        );
+        let totalPaid = 0;
+        txSnap.forEach((d) => {
+            if (d.id !== transactionIdToExclude) {
+                totalPaid += Number(d.data().paidAmount) || 0;
+            }
+        });
+
+        const totalAmount = Number(invData.totalAmount) || 0;
+        const computed = computeInvoicePaymentFields(totalAmount, totalPaid, invData.status);
+
+        await updateDoc(doc(db, 'invoices', invDoc.id), {
+            paidAmount: computed.paidAmount,
+            dueAmount: computed.dueAmount,
+            status: computed.status,
+        });
+        revalidatePath('/invoice-generator');
+    } catch (err) {
+        console.error(`Failed to recalculate standalone invoice ${invoiceNumber}:`, err);
+    }
+}
+
 export async function deleteTransaction(id: string) {
     if (!id) {
         return { success: false, message: 'ID is required.' };
@@ -653,12 +823,15 @@ export async function deleteTransaction(id: string) {
         
         if (transactionData.jid) {
             await updateJobSheetPaymentStatus(transactionData.jid, id);
+        } else if (transactionData.invoiceNumber) {
+            await recalculateStandaloneInvoicePayment(transactionData.invoiceNumber, id);
         }
 
         revalidatePath('/admin');
         revalidatePath('/reporting');
         revalidatePath('/dashboard');
         revalidatePath('/non-invoicing');
+        revalidatePath('/invoice-generator');
         return { success: true, message: 'Transaction deleted successfully.' };
     } catch (error) {
         console.error('Error deleting transaction:', error);
@@ -676,6 +849,7 @@ export async function bulkDeleteTransactions(ids: string[]) {
     try {
         const batch = writeBatch(db);
         const jidsToUpdate = new Set<string>();
+        const standaloneInvoicesToUpdate = new Set<string>();
 
         for (const id of ids) {
             const docRef = doc(db, 'transactions', id);
@@ -684,6 +858,8 @@ export async function bulkDeleteTransactions(ids: string[]) {
                 const data = docSnap.data() as Transaction;
                 if (data.jid) {
                     jidsToUpdate.add(data.jid);
+                } else if (data.invoiceNumber) {
+                    standaloneInvoicesToUpdate.add(data.invoiceNumber);
                 }
                 batch.delete(docRef);
             }
@@ -693,12 +869,15 @@ export async function bulkDeleteTransactions(ids: string[]) {
         for (const jid of jidsToUpdate) {
             await updateJobSheetPaymentStatus(jid);
         }
-
+        for (const invNum of standaloneInvoicesToUpdate) {
+            await recalculateStandaloneInvoicePayment(invNum);
+        }
 
         revalidatePath('/admin');
         revalidatePath('/reporting');
         revalidatePath('/dashboard');
         revalidatePath('/non-invoicing');
+        revalidatePath('/invoice-generator');
 
         return { success: true, message: `${ids.length} transaction(s) deleted successfully.` };
     } catch (error) {

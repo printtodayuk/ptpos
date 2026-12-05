@@ -3,11 +3,13 @@ import { collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/
 import Stripe from 'stripe';
 import { db } from '@/lib/firebase';
 import { recordOnlineInvoicePayment } from '@/lib/stripe-reconciliation';
+import { getCompanyStripeCredentials } from '@/lib/stripe-config';
 import type { CompanyProfile, Invoice } from '@/lib/types';
 
 export const runtime = 'nodejs';
 
 function sanitizeCompanyProfile(id: string, data: Record<string, any>): CompanyProfile {
+  const creds = getCompanyStripeCredentials(data as Partial<CompanyProfile>);
   return {
     id,
     name: data.name || '',
@@ -28,12 +30,15 @@ function sanitizeCompanyProfile(id: string, data: Record<string, any>): CompanyP
     bankDetails: data.bankDetails || '',
     defaultNotes: data.defaultNotes || '',
     footerText: data.footerText || '',
-    onlinePaymentsEnabled: Boolean(data.onlinePaymentsEnabled && data.stripeSecretKey),
+    onlinePaymentsEnabled: Boolean(data.onlinePaymentsEnabled && creds.secretKey),
     stripeMode: data.stripeMode || 'live',
+    stripeEnvSlot: creds.slot,
     // Strictly NEVER return stripeSecretKey or stripeWebhookSecret to public clients
     stripePublishableKey: '',
     stripeSecretKey: '',
     stripeWebhookSecret: '',
+    stripeConfigured: Boolean(creds.secretKey),
+    stripeWebhookConfigured: Boolean(creds.webhookSecret),
     onlinePaymentMethodLabel: data.onlinePaymentMethodLabel || 'Card Payment',
   };
 }
@@ -70,9 +75,13 @@ export async function GET(
     // If redirected back from Stripe Checkout (?session_id=...), verify and reconcile idempotently
     const sessionId = req.nextUrl.searchParams.get('session_id');
     let newlyRecordedTxId: string | null = null;
-    if (sessionId && rawCompanyData?.stripeSecretKey) {
+    const stripeCreds = rawCompanyData
+      ? getCompanyStripeCredentials(rawCompanyData as Partial<CompanyProfile>)
+      : null;
+
+    if (sessionId && stripeCreds?.secretKey) {
       try {
-        const stripe = new Stripe(rawCompanyData.stripeSecretKey);
+        const stripe = new Stripe(stripeCreds.secretKey);
         const session = await stripe.checkout.sessions.retrieve(sessionId);
         if (
           session.payment_status === 'paid' &&

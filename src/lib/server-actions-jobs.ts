@@ -28,6 +28,7 @@ import { format } from 'date-fns';
 import { addTransaction, getNextTransactionId } from './server-actions';
 import { getLondonDateString, getLondonCurrentDate } from '@/lib/london-time';
 import { syncLinkedInvoicesFromJobSheet } from './invoice-sync';
+import { deleteJobSheetCascade } from './server-actions-cascade-delete';
 
 
 const CreateJobSheetSchema = JobSheetSchema.omit({
@@ -91,6 +92,17 @@ export async function addJobSheet(
   }
 
   try {
+    // Guard against duplicate conversion of the same Quotation
+    if (fromQuotation?.id) {
+      const liveQuoteSnap = await getDoc(doc(db, 'quotations', fromQuotation.id));
+      if (liveQuoteSnap.exists() && liveQuoteSnap.data().jid) {
+        return {
+          success: false,
+          message: `Quotation ${fromQuotation.quotationId || ''} has already been converted to ${liveQuoteSnap.data().jid}.`,
+        };
+      }
+    }
+
     const newJobId = await getNextJobId();
     
     const { totalAmount, operator } = validatedData.data;
@@ -580,50 +592,8 @@ export async function searchJobSheets(
   }
 }
 
-export async function deleteJobSheet(id: string) {
-    if (!id) return { success: false, message: 'Job Sheet ID is required.' };
-    
-    const jobSheetRef = doc(db, 'jobSheets', id);
-    try {
-        const jobSheetSnap = await getDoc(jobSheetRef);
-        if (!jobSheetSnap.exists()) {
-            return { success: false, message: 'Job Sheet not found.' };
-        }
-        const jobSheetData = jobSheetSnap.data() as JobSheet;
-        const jobId = jobSheetData.jobId;
-
-        // Find and unlock the original quotation if it exists
-        const quotationQuery = query(collection(db, 'quotations'), where('jid', '==', jobId), limit(1));
-        const quotationSnapshot = await getDocs(quotationQuery);
-        
-        if (!quotationSnapshot.empty) {
-            const quotationDoc = quotationSnapshot.docs[0];
-            const quotationRef = quotationDoc.ref;
-            const quotationData = quotationDoc.data() as Quotation;
-
-            const historyEntry = {
-                timestamp: Timestamp.now(),
-                operator: 'System', 
-                action: 'Unlocked',
-                details: `Linked Job Sheet ${jobId} was deleted. Quotation is now unlocked and editable.`,
-            };
-
-            await updateDoc(quotationRef, {
-                jid: null,
-                status: 'Hold',
-                history: [...(quotationData.history || []), historyEntry],
-            });
-        }
-
-        await deleteDoc(jobSheetRef);
-        
-        revalidatePath('/job-sheet');
-        revalidatePath('/js-report');
-        revalidatePath('/quotation-report');
-        return { success: true, message: 'Job sheet deleted successfully.' };
-    } catch (error) {
-        return { success: false, message: error instanceof Error ? error.message : 'An unexpected error occurred.' };
-    }
+export async function deleteJobSheet(id: string, options?: { cascade?: boolean }) {
+  return deleteJobSheetCascade(id, options?.cascade ?? true);
 }
 
 export async function exportAllJobSheets(

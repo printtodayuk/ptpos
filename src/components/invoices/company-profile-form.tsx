@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Building2, Check, Copy, CreditCard, Landmark, Loader2 } from 'lucide-react';
+import { Building2, Check, Copy, CreditCard, Landmark, Loader2, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,8 +12,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DialogFooter } from '@/components/ui/dialog';
+import { useToast } from '@/hooks/use-toast';
 import { CompanyProfileSchema, paymentMethods } from '@/lib/types';
-import type { CompanyProfile, PaymentMethod } from '@/lib/types';
+import type { CompanyProfile, PaymentMethod, StripeEnvSlot } from '@/lib/types';
 import { saveCompanyProfile } from '@/lib/server-actions-invoices';
 
 type CompanyProfileFormProps = {
@@ -35,8 +36,21 @@ function defaultStripeLabelForCompany(profile?: CompanyProfile | null): PaymentM
   return 'Stripe PT';
 }
 
+function defaultStripeEnvSlotForCompany(profile?: CompanyProfile | null): StripeEnvSlot {
+  if (profile?.stripeEnvSlot === 'PT' || profile?.stripeEnvSlot === 'TA' || profile?.stripeEnvSlot === 'ST') {
+    return profile.stripeEnvSlot;
+  }
+  const name = (profile?.name || '').toLowerCase();
+  const prefix = (profile?.invoicePrefix || '').toUpperCase();
+  if (name.includes('sign today') || prefix === 'ST') return 'ST';
+  if (name.includes('today ai') || prefix === 'TA') return 'TA';
+  return 'PT';
+}
+
 export function CompanyProfileForm({ companyProfile, onSuccess, onCancel }: CompanyProfileFormProps) {
+  const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [origin, setOrigin] = useState('');
   const [copiedWebhook, setCopiedWebhook] = useState(false);
 
@@ -69,17 +83,69 @@ export function CompanyProfileForm({ companyProfile, onSuccess, onCancel }: Comp
       footerText: companyProfile?.footerText || '',
       onlinePaymentsEnabled: Boolean(companyProfile?.onlinePaymentsEnabled),
       stripeMode: companyProfile?.stripeMode || 'live',
-      stripePublishableKey: companyProfile?.stripePublishableKey || '',
-      stripeSecretKey: companyProfile?.stripeSecretKey || '',
-      stripeWebhookSecret: companyProfile?.stripeWebhookSecret || '',
+      stripeEnvSlot: defaultStripeEnvSlotForCompany(companyProfile),
       onlinePaymentMethodLabel: defaultStripeLabelForCompany(companyProfile),
     },
   });
 
   const onlinePaymentsEnabled = form.watch('onlinePaymentsEnabled');
+  const selectedStripeSlot = form.watch('stripeEnvSlot') || 'PT';
+  const selectedStripeMode = form.watch('stripeMode') || 'live';
+  const currentLogoUrl = form.watch('logoUrl');
   const webhookUrl = companyProfile?.id
     ? `${origin || 'https://your-domain.com'}/api/webhooks/stripe/${companyProfile.id}`
     : '';
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 4 * 1024 * 1024) {
+      toast({
+        variant: 'destructive',
+        title: 'File Too Large',
+        description: 'Logo must be under 4MB.',
+      });
+      return;
+    }
+
+    setIsUploadingLogo(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('companyName', form.getValues('name') || 'company');
+
+      const res = await fetch('/api/companies/upload-logo', {
+        method: 'POST',
+        body: fd,
+      });
+      const json = await res.json();
+
+      if (!res.ok || !json.success || !json.url) {
+        toast({
+          variant: 'destructive',
+          title: 'Upload Failed',
+          description: json.message || 'Could not upload logo to S3.',
+        });
+        return;
+      }
+
+      form.setValue('logoUrl', json.url, { shouldDirty: true });
+      toast({
+        title: 'Logo Uploaded to S3',
+        description: 'Logo URL populated automatically. Click Save Profile to apply.',
+      });
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'Upload Error',
+        description: err instanceof Error ? err.message : 'Unexpected upload error.',
+      });
+    } finally {
+      setIsUploadingLogo(false);
+      e.target.value = '';
+    }
+  };
 
   const copyWebhook = () => {
     if (!webhookUrl) return;
@@ -202,15 +268,63 @@ export function CompanyProfileForm({ companyProfile, onSuccess, onCancel }: Comp
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="logoUrl">Logo URL (Centered on Tax Invoice)</Label>
-            <Input
-              id="logoUrl"
-              placeholder="https://example.com/logo.png"
-              className="min-h-[44px] rounded-xl bg-background"
-              {...form.register('logoUrl')}
-            />
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="logoUrl">Company Logo (Upload to S3 or Paste URL)</Label>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <Input
+                id="logoUrl"
+                placeholder="https://... or click Upload Logo"
+                className="min-h-[44px] rounded-xl bg-background flex-1"
+                {...form.register('logoUrl')}
+              />
+              <label
+                htmlFor="company-logo-s3-input"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-300 bg-indigo-50/70 hover:bg-indigo-100/70 text-indigo-700 font-semibold text-xs px-3.5 min-h-[44px] cursor-pointer transition-colors shrink-0"
+              >
+                {isUploadingLogo ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Uploading...
+                  </>
+                ) : (
+                  <>
+                    <Upload className="h-4 w-4" />
+                    Upload to S3
+                  </>
+                )}
+              </label>
+              <input
+                id="company-logo-s3-input"
+                type="file"
+                accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg"
+                onChange={handleLogoUpload}
+                disabled={isUploadingLogo}
+                className="hidden"
+              />
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Recommended size: <strong>600 &times; 200 px</strong> (3:1 horizontal transparent PNG, under 500 KB) for crisp A4 PDF printing.
+            </p>
+            {currentLogoUrl && (
+              <div className="flex items-center justify-between gap-3 rounded-xl border bg-white p-2.5">
+                <img
+                  src={currentLogoUrl}
+                  alt="Company logo preview"
+                  className="max-h-14 max-w-[190px] w-auto h-auto object-contain"
+                />
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => form.setValue('logoUrl', '', { shouldDirty: true })}
+                  className="h-8 w-8 text-destructive shrink-0"
+                  title="Remove logo"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="accentColor">Invoice Accent Line Color</Label>
@@ -374,35 +488,79 @@ export function CompanyProfileForm({ companyProfile, onSuccess, onCancel }: Comp
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="stripePublishableKey">Stripe Publishable Key (`pk_live_...` or `pk_test_...`)</Label>
-              <Input
-                id="stripePublishableKey"
-                placeholder="pk_live_..."
-                className="min-h-[44px] rounded-xl bg-background font-mono text-xs"
-                {...form.register('stripePublishableKey')}
+              <Label>Server Environment Slot</Label>
+              <Controller
+                control={form.control}
+                name="stripeEnvSlot"
+                render={({ field }) => (
+                  <Select
+                    value={field.value || 'PT'}
+                    onValueChange={(v) => field.onChange(v as StripeEnvSlot)}
+                  >
+                    <SelectTrigger className="min-h-[44px] rounded-xl bg-background">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="PT">PT — Print Today (STRIPE_PT_*)</SelectItem>
+                      <SelectItem value="TA">TA — Today AI (STRIPE_TA_*)</SelectItem>
+                      <SelectItem value="ST">ST — Sign Today (STRIPE_ST_*)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="stripeSecretKey">Stripe Secret Key (`sk_live_...` or `sk_test_...`)</Label>
-              <Input
-                id="stripeSecretKey"
-                type="password"
-                placeholder="sk_live_..."
-                className="min-h-[44px] rounded-xl bg-background font-mono text-xs"
-                {...form.register('stripeSecretKey')}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="stripeWebhookSecret">Stripe Webhook Signing Secret (`whsec_...`)</Label>
-              <Input
-                id="stripeWebhookSecret"
-                type="password"
-                placeholder="whsec_..."
-                className="min-h-[44px] rounded-xl bg-background font-mono text-xs"
-                {...form.register('stripeWebhookSecret')}
-              />
+            <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-background p-3.5 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                <ShieldCheck className="h-4 w-4 shrink-0" />
+                <span>Secret Keys Protected in Server Environment Variables Only</span>
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                For security, Stripe secret keys are <strong>never</strong> stored in Firestore or sent to the browser. Add these variables in your Vercel Project Settings (or local <code>.env</code>):
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[11px] font-mono">
+                <div className="rounded-lg border bg-muted/40 px-2.5 py-2 flex items-center justify-between gap-2">
+                  <span className="truncate">
+                    {selectedStripeMode === 'test'
+                      ? `STRIPE_${selectedStripeSlot}_TEST_SECRET_KEY`
+                      : `STRIPE_${selectedStripeSlot}_SECRET_KEY`}
+                  </span>
+                  {companyProfile && companyProfile.stripeEnvSlot === selectedStripeSlot && (
+                    <span
+                      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-sans font-semibold ${
+                        companyProfile.stripeConfigured
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                      }`}
+                    >
+                      {companyProfile.stripeConfigured ? 'Set' : 'Missing'}
+                    </span>
+                  )}
+                </div>
+                <div className="rounded-lg border bg-muted/40 px-2.5 py-2 flex items-center justify-between gap-2">
+                  <span className="truncate">
+                    {selectedStripeMode === 'test'
+                      ? `STRIPE_${selectedStripeSlot}_TEST_WEBHOOK_SECRET`
+                      : `STRIPE_${selectedStripeSlot}_WEBHOOK_SECRET`}
+                  </span>
+                  {companyProfile && companyProfile.stripeEnvSlot === selectedStripeSlot && (
+                    <span
+                      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-sans font-semibold ${
+                        companyProfile.stripeWebhookConfigured
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                      }`}
+                    >
+                      {companyProfile.stripeWebhookConfigured ? 'Set' : 'Missing'}
+                    </span>
+                  )}
+                </div>
+              </div>
+              {selectedStripeMode === 'test' && (
+                <p className="text-[11px] text-muted-foreground">
+                  Tip: In Test Mode, if <code>_TEST_</code> vars are unset, the server automatically falls back to <code>STRIPE_{selectedStripeSlot}_SECRET_KEY</code> / <code>STRIPE_{selectedStripeSlot}_WEBHOOK_SECRET</code>.
+                </p>
+              )}
             </div>
 
             {webhookUrl ? (
