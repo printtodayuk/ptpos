@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { doc, getDoc } from 'firebase/firestore';
 import Stripe from 'stripe';
 import { db } from '@/lib/firebase';
-import { recordOnlineInvoicePayment, resolveStripePaymentMethod } from '@/lib/stripe-reconciliation';
+import {
+  ensureStripeFeeExpense,
+  fetchStripeFeeDetails,
+  recordOnlineInvoicePayment,
+  resolveStripePaymentMethod,
+} from '@/lib/stripe-reconciliation';
 import type { CompanyProfile } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -64,6 +69,11 @@ export async function POST(
               ? session.payment_intent
               : session.payment_intent?.id || session.id;
 
+          const feeDetails = await fetchStripeFeeDetails(
+            company.stripeSecretKey,
+            paymentIntentId
+          );
+
           await recordOnlineInvoicePayment({
             invoiceDocId,
             amountPaidGbp,
@@ -71,6 +81,37 @@ export async function POST(
             stripeSessionId: session.id,
             payerEmail: session.customer_details?.email || null,
             paymentMethodLabel: resolveStripePaymentMethod(company),
+            stripeFeeGbp: feeDetails?.feeGbp ?? null,
+            stripeNetGbp: feeDetails?.netGbp ?? null,
+            stripeFeeDescription: feeDetails?.feeDescription ?? null,
+          });
+        }
+      }
+    } else if (event.type === 'charge.succeeded' || event.type === 'charge.updated') {
+      const charge = event.data.object as Stripe.Charge;
+      const invoiceDocId = charge.metadata?.invoiceDocId;
+      const invoiceNumber = charge.metadata?.invoiceNumber || '';
+      const paymentIntentId =
+        typeof charge.payment_intent === 'string'
+          ? charge.payment_intent
+          : charge.payment_intent?.id || '';
+
+      if (invoiceDocId && paymentIntentId && charge.balance_transaction) {
+        const feeDetails = await fetchStripeFeeDetails(
+          company.stripeSecretKey,
+          paymentIntentId
+        );
+        if (feeDetails && feeDetails.feeGbp > 0) {
+          await ensureStripeFeeExpense({
+            invoiceDocId,
+            invoiceNumber,
+            companyProfileId,
+            companyName: company.name || '',
+            stripePaymentIntentId: paymentIntentId,
+            grossPaidGbp: feeDetails.grossGbp || Number(((charge.amount || 0) / 100).toFixed(2)),
+            feeGbp: feeDetails.feeGbp,
+            netGbp: feeDetails.netGbp,
+            feeDescription: feeDetails.feeDescription,
           });
         }
       }

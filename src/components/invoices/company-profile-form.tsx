@@ -409,7 +409,7 @@ export function CompanyProfileForm({ companyProfile, onSuccess, onCancel }: Comp
               <div className="rounded-xl border bg-background p-3 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                    Stripe Webhook Endpoint URL (Add event: checkout.session.completed)
+                    Stripe Webhook Endpoint URL (Events: checkout.session.completed, charge.updated)
                   </span>
                   <Button
                     type="button"
