@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { doc, getDoc } from 'firebase/firestore';
 import Stripe from 'stripe';
 import { db } from '@/lib/firebase';
-import { recordOnlineInvoicePayment } from '@/lib/stripe-reconciliation';
+import { recordOnlineInvoicePayment, resolveStripePaymentMethod } from '@/lib/stripe-reconciliation';
 import type { CompanyProfile } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -70,7 +70,7 @@ export async function POST(
             stripePaymentIntentId: paymentIntentId,
             stripeSessionId: session.id,
             payerEmail: session.customer_details?.email || null,
-            paymentMethodLabel: company.onlinePaymentMethodLabel || 'Card Payment',
+            paymentMethodLabel: resolveStripePaymentMethod(company),
           });
         }
       }

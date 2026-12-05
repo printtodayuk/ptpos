@@ -203,7 +203,7 @@ export function InvoiceViewDialog({
       printWindow.document.write(`<style>
         @media print { 
             @page { size: A4; margin: 0; } 
-            body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            body { -webkit-print-color-adjust: exact; print-color-adjust: exact; font-family: "Times New Roman", Times, serif; font-size: 14px; }
         } 
         body { font-family: sans-serif; }
         .invoice-view { width: 210mm; min-height: 297mm; margin: auto; padding: 2rem; background: white; color: black; }

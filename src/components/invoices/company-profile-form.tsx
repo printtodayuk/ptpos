@@ -24,6 +24,17 @@ type CompanyProfileFormProps = {
 
 const CreateCompanyProfileSchema = CompanyProfileSchema.omit({ id: true, createdAt: true });
 
+function defaultStripeLabelForCompany(profile?: CompanyProfile | null): PaymentMethod {
+  if (profile?.onlinePaymentMethodLabel && profile.onlinePaymentMethodLabel !== 'Card Payment') {
+    return profile.onlinePaymentMethodLabel;
+  }
+  const name = (profile?.name || '').toLowerCase();
+  const prefix = (profile?.invoicePrefix || '').toUpperCase();
+  if (name.includes('sign today') || prefix === 'ST') return 'Stripe ST';
+  if (name.includes('today ai') || prefix === 'TA') return 'Stripe TA';
+  return 'Stripe PT';
+}
+
 export function CompanyProfileForm({ companyProfile, onSuccess, onCancel }: CompanyProfileFormProps) {
   const [isPending, startTransition] = useTransition();
   const [origin, setOrigin] = useState('');
@@ -61,7 +72,7 @@ export function CompanyProfileForm({ companyProfile, onSuccess, onCancel }: Comp
       stripePublishableKey: companyProfile?.stripePublishableKey || '',
       stripeSecretKey: companyProfile?.stripeSecretKey || '',
       stripeWebhookSecret: companyProfile?.stripeWebhookSecret || '',
-      onlinePaymentMethodLabel: companyProfile?.onlinePaymentMethodLabel || 'Card Payment',
+      onlinePaymentMethodLabel: defaultStripeLabelForCompany(companyProfile),
     },
   });
 

@@ -21,7 +21,7 @@ import {
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import type { JobSheet, Transaction, JobSheetStatus, PaymentStatus, Operator, JobSheetHistory, Quotation, QuotationStatus } from '@/lib/types';
-import { JobSheetSchema } from '@/lib/types';
+import { JobSheetSchema, paymentMethods } from '@/lib/types';
 import { isValidOperator } from './server-actions-operators';
 import { db } from '@/lib/firebase';
 import { format } from 'date-fns';
@@ -678,7 +678,7 @@ const PaymentDataSchema = z.object({
     totalAmount: z.number(),
     paidAmount: z.coerce.number().min(0, 'Paid amount cannot be negative'),
     dueAmount: z.number(),
-    paymentMethod: z.enum(['Bank Transfer', 'Card Payment', 'Cash', 'ST Bank Transfer', 'AIR Bank Transfer']),
+    paymentMethod: z.enum(paymentMethods),
     operator: z.string().min(1, 'Operator is required'),
     reference: z.string().optional().nullable(),
     date: z.date(),
@@ -1024,7 +1024,17 @@ export async function autoCreateAllPendingTillJids({
     }
 
     // Group by payment method
-    const paymentMethodsList = ['Cash', 'Card Payment', 'Bank Transfer', 'ST Bank Transfer', 'AIR Bank Transfer'];
+    const paymentMethodsList = [
+      'Cash',
+      'Card Payment',
+      'Card Payment - AI',
+      'Bank Transfer',
+      'ST Bank Transfer',
+      'AIR Bank Transfer',
+      'Stripe PT',
+      'Stripe TA',
+      'Stripe ST',
+    ];
     const createdJobs: Array<{ jobId: string; paymentMethod: string; count: number; total: number }> = [];
 
     for (const method of paymentMethodsList) {

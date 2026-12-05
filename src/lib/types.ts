@@ -4,7 +4,17 @@ import { z } from 'zod';
 export const operators = ['PTMGH', 'PTASAD', 'PTM', 'PTITAdmin', 'PTASH', 'PTRK'] as const;
 export type Operator = string;
 
-export const paymentMethods = ['Bank Transfer', 'Card Payment', 'Cash', 'ST Bank Transfer', 'AIR Bank Transfer'] as const;
+export const paymentMethods = [
+  'Bank Transfer',
+  'Card Payment',
+  'Card Payment - AI',
+  'Cash',
+  'ST Bank Transfer',
+  'AIR Bank Transfer',
+  'Stripe PT',
+  'Stripe TA',
+  'Stripe ST',
+] as const;
 export type PaymentMethod = (typeof paymentMethods)[number];
 
 export const TransactionSchema = z.object({

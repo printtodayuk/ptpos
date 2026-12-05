@@ -69,8 +69,6 @@ export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceView
       : Math.max(0, Number((totalAmount - paidAmount).toFixed(2)));
 
   const accentColor = companyProfile?.accentColor || '#C8102E';
-  const shipToName = invoice.shipToName?.trim() || invoice.clientName;
-  const shipToAddress = invoice.shipToAddress?.trim() || invoice.clientAddress;
   const referenceVal = invoice.reference?.trim() || invoice.jobId?.trim() || '';
 
   const hasStructuredBank = Boolean(
@@ -86,13 +84,17 @@ export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceView
   return (
     <div
       id="invoice-to-print"
-      className="invoice-view font-sans text-[12px] leading-[1.45] text-[#111827] bg-white px-10 py-9 w-[210mm] min-h-[297mm] mx-auto flex flex-col justify-between"
+      className="invoice-view text-[14px] leading-[1.45] text-[#111827] bg-white px-10 py-9 w-[210mm] min-h-[297mm] mx-auto flex flex-col justify-between"
+      style={{
+        fontFamily: '"Times New Roman", Times, serif',
+        fontSize: '14px',
+      }}
     >
       <div>
         {/* TOP ROW: Tax Invoice (Left) + Centered Logo */}
         <div className="grid grid-cols-12 items-start mb-6">
           <div className="col-span-4">
-            <h1 className="text-[22px] font-bold tracking-tight text-black leading-none">
+            <h1 className="text-[24px] font-bold tracking-tight text-black leading-none">
               Tax Invoice
             </h1>
           </div>
@@ -112,7 +114,7 @@ export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceView
                 crossOrigin="anonymous"
               />
             ) : (
-              <div className="text-lg font-black tracking-tight text-black uppercase text-center">
+              <div className="text-[18px] font-bold tracking-tight text-black uppercase text-center">
                 {companyProfile?.name}
               </div>
             )}
@@ -120,55 +122,44 @@ export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceView
           <div className="col-span-4" />
         </div>
 
-        {/* SECOND ROW: Bill to | Ship to | Company Details (Right-aligned) */}
-        <div className="grid grid-cols-12 gap-4 mb-8">
-          {/* Bill To */}
-          <div className="col-span-3 text-[11.5px] leading-[1.5]">
-            <p className="font-bold text-black mb-1">Bill to</p>
-            <p className="font-medium text-black">{invoice.clientName}</p>
+        {/* SECOND ROW: Single Client Address Block (Left) | Company Details (Right) */}
+        <div className="grid grid-cols-12 gap-6 mb-7">
+          {/* Client Details (Single Option) */}
+          <div className="col-span-6 text-[14px] leading-[1.5]">
+            <p className="font-bold text-black">{invoice.clientName}</p>
             {invoice.companyName && (
               <p className="text-black">{invoice.companyName}</p>
             )}
-            <p className="whitespace-pre-wrap text-black/90">{invoice.clientAddress}</p>
+            <p className="whitespace-pre-wrap text-black/95">{invoice.clientAddress}</p>
             {invoice.clientEmail && (
-              <p className="mt-2 text-black/90 break-all">{invoice.clientEmail}</p>
+              <p className="mt-1.5 text-black/95 break-all">{invoice.clientEmail}</p>
             )}
-          </div>
-
-          {/* Ship To */}
-          <div className="col-span-4 text-[11.5px] leading-[1.5]">
-            <p className="font-bold text-black mb-1">Ship to</p>
-            <p className="font-medium text-black">{shipToName}</p>
-            {!invoice.shipToName && invoice.companyName && (
-              <p className="text-black">{invoice.companyName}</p>
-            )}
-            <p className="whitespace-pre-wrap text-black/90">{shipToAddress}</p>
           </div>
 
           {/* Company Information (Right) */}
-          <div className="col-span-5 text-right text-[11.5px] leading-[1.5]">
-            <p className="font-semibold text-black">{companyProfile?.name}</p>
+          <div className="col-span-6 text-right text-[14px] leading-[1.5]">
+            <p className="font-bold text-black">{companyProfile?.name}</p>
             {companyProfile?.address && (
-              <p className="whitespace-pre-wrap text-black/90">{companyProfile.address}</p>
+              <p className="whitespace-pre-wrap text-black/95">{companyProfile.address}</p>
             )}
             {companyProfile?.vatNumber && (
-              <p className="text-black/90">
+              <p className="text-black/95">
                 VAT Registration No: {companyProfile.vatNumber}
               </p>
             )}
             {companyProfile?.email && (
-              <p className="text-black/90">{companyProfile.email}</p>
+              <p className="text-black/95">{companyProfile.email}</p>
             )}
             {companyProfile?.phone && (
-              <p className="text-black/90">Tel: {companyProfile.phone}</p>
+              <p className="text-black/95">Tel: {companyProfile.phone}</p>
             )}
             {(companyProfile?.crn || companyProfile?.website) && (
-              <div className="mt-2.5">
+              <div className="mt-2">
                 {companyProfile?.crn && (
-                  <p className="text-black/90">CRN: {companyProfile.crn}</p>
+                  <p className="text-black/95">CRN: {companyProfile.crn}</p>
                 )}
                 {companyProfile?.website && (
-                  <p className="text-black/90">{companyProfile.website}</p>
+                  <p className="text-black/95">{companyProfile.website}</p>
                 )}
               </div>
             )}
@@ -178,28 +169,28 @@ export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceView
         {/* 5-COLUMN INVOICE METADATA STRIP */}
         <div className="grid grid-cols-5 gap-3 mb-4">
           <div>
-            <p className="text-[11px] text-gray-600 mb-0.5">Amount due</p>
-            <p className="text-[17px] font-bold text-black">£{dueAmount.toFixed(2)}</p>
+            <p className="text-[13px] text-gray-700 mb-0.5">Amount due</p>
+            <p className="text-[18px] font-bold text-black">£{dueAmount.toFixed(2)}</p>
           </div>
           <div>
-            <p className="text-[11px] text-gray-600 mb-0.5">Due date</p>
-            <p className="text-[14px] font-bold text-black">
+            <p className="text-[13px] text-gray-700 mb-0.5">Due date</p>
+            <p className="text-[15px] font-bold text-black">
               {invoice.dueDate ? format(new Date(invoice.dueDate), 'd MMM yyyy') : '—'}
             </p>
           </div>
           <div>
-            <p className="text-[11px] text-gray-600 mb-0.5">Issue date</p>
-            <p className="text-[14px] font-bold text-black">
+            <p className="text-[13px] text-gray-700 mb-0.5">Issue date</p>
+            <p className="text-[15px] font-bold text-black">
               {invoice.date ? format(new Date(invoice.date), 'd MMM yyyy') : '—'}
             </p>
           </div>
           <div>
-            <p className="text-[11px] text-gray-600 mb-0.5">Invoice number</p>
-            <p className="text-[14px] font-bold text-black">{invoice.invoiceId}</p>
+            <p className="text-[13px] text-gray-700 mb-0.5">Invoice number</p>
+            <p className="text-[15px] font-bold text-black">{invoice.invoiceId}</p>
           </div>
           <div>
-            <p className="text-[11px] text-gray-600 mb-0.5">Reference</p>
-            <p className="text-[14px] font-bold text-black break-words">
+            <p className="text-[13px] text-gray-700 mb-0.5">Reference</p>
+            <p className="text-[15px] font-bold text-black break-words">
               {referenceVal || '—'}
             </p>
           </div>
@@ -226,22 +217,22 @@ export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceView
         />
 
         {/* LINE ITEMS TABLE */}
-        <table className="w-full border-collapse">
+        <table className="w-full border-collapse text-[14px]">
           <thead>
             <tr className="border-b border-gray-300">
-              <th className="text-left font-medium text-[11.5px] text-gray-800 py-2 pr-4 w-[52%]">
+              <th className="text-left font-bold text-[14px] text-black py-2 pr-4 w-[50%]">
                 Description
               </th>
-              <th className="text-right font-medium text-[11.5px] text-gray-800 py-2 px-2">
+              <th className="text-right font-bold text-[14px] text-black py-2 px-2">
                 Quantity
               </th>
-              <th className="text-right font-medium text-[11.5px] text-gray-800 py-2 px-2">
+              <th className="text-right font-bold text-[14px] text-black py-2 px-2">
                 Price
               </th>
-              <th className="text-right font-medium text-[11.5px] text-gray-800 py-2 px-2">
+              <th className="text-right font-bold text-[14px] text-black py-2 px-2">
                 Tax
               </th>
-              <th className="text-right font-medium text-[11.5px] text-gray-800 py-2 pl-2">
+              <th className="text-right font-bold text-[14px] text-black py-2 pl-2">
                 Amount
               </th>
             </tr>
@@ -253,19 +244,19 @@ export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceView
               const unitPrice = lineAmount / qty;
               return (
                 <tr key={index} className="align-top border-b border-gray-100 last:border-b-0">
-                  <td className="py-3 pr-4 text-[11.5px] text-black whitespace-pre-wrap">
+                  <td className="py-3 pr-4 text-[14px] text-black whitespace-pre-wrap">
                     {item.description}
                   </td>
-                  <td className="text-right py-3 px-2 text-[11.5px] text-black">
+                  <td className="text-right py-3 px-2 text-[14px] text-black">
                     {qty}
                   </td>
-                  <td className="text-right py-3 px-2 text-[11.5px] text-black">
+                  <td className="text-right py-3 px-2 text-[14px] text-black">
                     {unitPrice.toFixed(2)}
                   </td>
-                  <td className="text-right py-3 px-2 text-[11.5px] text-gray-700">
+                  <td className="text-right py-3 px-2 text-[14px] text-gray-800 whitespace-nowrap">
                     {item.vatApplied ? '20% VAT' : 'No VAT'}
                   </td>
-                  <td className="text-right py-3 pl-2 text-[11.5px] text-black">
+                  <td className="text-right py-3 pl-2 text-[14px] text-black">
                     {lineAmount.toFixed(2)}
                   </td>
                 </tr>
@@ -300,19 +291,19 @@ export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceView
                     href={resolvedPayUrl!}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="block text-[14px] font-bold text-[#0078C8] hover:underline"
+                    className="block text-[15px] font-bold text-[#0078C8] hover:underline"
                   >
                     View and pay online
                   </a>
                   {/* Apple Pay, Google Pay & Card Badges */}
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="inline-flex items-center justify-center px-2 py-0.5 rounded border border-gray-400 bg-white text-[10px] font-bold text-black leading-none h-[20px]">
+                  <div className="flex items-center gap-1.5 flex-wrap font-sans">
+                    <span className="inline-flex items-center justify-center px-2 py-0.5 rounded border border-gray-400 bg-white text-[10.5px] font-bold text-black leading-none h-[22px]">
                        Pay
                     </span>
-                    <span className="inline-flex items-center justify-center px-2 py-0.5 rounded border border-gray-400 bg-white text-[10px] font-bold text-gray-800 leading-none h-[20px]">
+                    <span className="inline-flex items-center justify-center px-2 py-0.5 rounded border border-gray-400 bg-white text-[10.5px] font-bold text-gray-800 leading-none h-[22px]">
                       G Pay
                     </span>
-                    <span className="inline-flex items-center justify-center px-2 py-0.5 rounded border border-gray-400 bg-white text-[9.5px] font-semibold text-gray-700 leading-none h-[20px]">
+                    <span className="inline-flex items-center justify-center px-2 py-0.5 rounded border border-gray-400 bg-white text-[10px] font-semibold text-gray-700 leading-none h-[22px]">
                       Card
                     </span>
                   </div>
@@ -322,12 +313,12 @@ export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceView
 
             {/* Bank Transfer Details */}
             {(hasStructuredBank || companyProfile?.bankDetails) && (
-              <div className="text-[11.5px] leading-[1.55] text-black space-y-0.5 pt-1">
+              <div className="text-[14px] leading-[1.5] text-black space-y-0.5 pt-1">
                 {hasStructuredBank ? (
                   <>
                     <p>
                       Please make payments to{' '}
-                      <span className="font-medium">
+                      <span className="font-bold">
                         {companyProfile?.bankPayeeName || companyProfile?.name}.
                       </span>
                     </p>
@@ -351,7 +342,7 @@ export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceView
                       <p>IBAN: {companyProfile.bankIban}</p>
                     )}
                     {companyProfile?.bankDetails && (
-                      <p className="whitespace-pre-wrap pt-1 text-gray-700">
+                      <p className="whitespace-pre-wrap pt-1 text-gray-800">
                         {companyProfile.bankDetails}
                       </p>
                     )}
@@ -365,15 +356,15 @@ export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceView
 
           {/* RIGHT: Totals Summary */}
           <div className="col-span-5">
-            <div className="space-y-1.5 text-[12px]">
+            <div className="space-y-1.5 text-[14px]">
               <div className="flex justify-between py-1 border-b border-gray-200">
-                <span className="text-gray-800">Subtotal</span>
+                <span className="text-black">Subtotal</span>
                 <span className="text-black">{Number(invoice.subTotal || 0).toFixed(2)}</span>
               </div>
 
               {Number(invoice.discountAmount || 0) > 0 && (
                 <div className="flex justify-between py-1 border-b border-gray-200">
-                  <span className="text-gray-800">Discount</span>
+                  <span className="text-black">Discount</span>
                   <span className="text-black">
                     -{Number(invoice.discountAmount || 0).toFixed(2)}
                   </span>
@@ -382,12 +373,12 @@ export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceView
 
               {Number(invoice.vatAmount || 0) > 0 && (
                 <div className="flex justify-between py-1 border-b border-gray-200">
-                  <span className="text-gray-800">Total VAT (20%)</span>
+                  <span className="text-black">Total VAT (20%)</span>
                   <span className="text-black">{Number(invoice.vatAmount || 0).toFixed(2)}</span>
                 </div>
               )}
 
-              <div className="flex justify-between py-1.5 border-b border-gray-300 font-medium">
+              <div className="flex justify-between py-1.5 border-b border-gray-300 font-bold">
                 <span className="text-black">Total</span>
                 <span className="text-black">{totalAmount.toFixed(2)}</span>
               </div>
@@ -400,8 +391,8 @@ export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceView
               )}
 
               <div className="flex justify-between items-baseline pt-2">
-                <span className="font-semibold text-[12.5px] text-black">Amount due</span>
-                <span className="font-extrabold text-[19px] text-black">
+                <span className="font-bold text-[15px] text-black">Amount due</span>
+                <span className="font-bold text-[20px] text-black">
                   £{dueAmount.toFixed(2)}
                 </span>
               </div>
@@ -413,13 +404,13 @@ export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceView
       {/* FOOTER: Notes & Footer Line */}
       <footer className="mt-10 pt-4 border-t border-gray-200 space-y-2">
         {invoice.notes && (
-          <div className="text-[11px] text-gray-700 whitespace-pre-wrap">
-            <span className="font-semibold text-black">Notes: </span>
+          <div className="text-[13px] text-gray-800 whitespace-pre-wrap">
+            <span className="font-bold text-black">Notes: </span>
             {invoice.notes}
           </div>
         )}
         {companyProfile?.footerText && (
-          <div className="text-center text-[10.5px] text-gray-500 pt-1">
+          <div className="text-center text-[13px] text-gray-600 pt-1">
             {companyProfile.footerText}
           </div>
         )}

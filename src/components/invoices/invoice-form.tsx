@@ -406,31 +406,9 @@ export function InvoiceForm({ companyProfiles, invoiceToEdit, jobSheetToInvoice,
                 </div>
 
                 <div className="space-y-2">
-                    <Label htmlFor="clientAddress" className="font-bold text-xs uppercase tracking-wider text-blue-900 dark:text-blue-300">Bill To Address &amp; Details</Label>
-                    <Textarea id="clientAddress" {...form.register('clientAddress')} rows={3} placeholder="Billing street, city, postcode..." className="rounded-2xl bg-white/90 dark:bg-slate-900/90 border-blue-200/80"/>
+                    <Label htmlFor="clientAddress" className="font-bold text-xs uppercase tracking-wider text-blue-900 dark:text-blue-300">Client Address &amp; Details</Label>
+                    <Textarea id="clientAddress" {...form.register('clientAddress')} rows={3} placeholder="Street, city, postcode, phone..." className="rounded-2xl bg-white/90 dark:bg-slate-900/90 border-blue-200/80"/>
                     {form.formState.errors.clientAddress && <p className="text-sm text-destructive font-semibold">{form.formState.errors.clientAddress.message}</p>}
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-blue-200/60">
-                    <div className="space-y-2">
-                        <Label htmlFor="shipToName" className="font-bold text-xs uppercase tracking-wider text-blue-900 dark:text-blue-300">Ship To Name (Leave blank to mirror Bill To)</Label>
-                        <Input
-                            id="shipToName"
-                            {...form.register('shipToName')}
-                            placeholder="Same as Bill To if blank"
-                            className="rounded-2xl h-11 bg-white/90 dark:bg-slate-900/90 border-blue-200/80"
-                        />
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="shipToAddress" className="font-bold text-xs uppercase tracking-wider text-blue-900 dark:text-blue-300">Ship To Address (Optional)</Label>
-                        <Textarea
-                            id="shipToAddress"
-                            {...form.register('shipToAddress')}
-                            rows={2}
-                            placeholder="Same as Bill To if blank"
-                            className="rounded-2xl bg-white/90 dark:bg-slate-900/90 border-blue-200/80"
-                        />
-                    </div>
                 </div>
             </div>
 

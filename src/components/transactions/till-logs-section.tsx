@@ -79,6 +79,15 @@ const PAYMENT_SECTIONS: PaymentSectionConfig[] = [
     btnClass: 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/20',
   },
   {
+    id: 'Card Payment - AI',
+    name: 'Card Payments - AI',
+    icon: CreditCard,
+    badgeClass: 'bg-indigo-600 text-white',
+    cardBorderClass: 'border-indigo-200/80 dark:border-indigo-900/60',
+    headerBgClass: 'bg-indigo-50/60 dark:bg-indigo-950/30',
+    btnClass: 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-600/20',
+  },
+  {
     id: 'Bank Transfer',
     name: 'Bank Transfers',
     icon: Landmark,

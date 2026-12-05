@@ -69,6 +69,7 @@ export function TillForm({ selectedDate, onDateChange, onTransactionAdded }: Til
   const paymentMethodOptions: { id: PaymentMethod; label: string; icon: typeof Banknote; color: string }[] = [
     { id: 'Cash', label: 'Cash', icon: Banknote, color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300' },
     { id: 'Card Payment', label: 'Card', icon: CreditCard, color: 'text-blue-600 bg-blue-50 dark:bg-blue-950/40 border-blue-300' },
+    { id: 'Card Payment - AI', label: 'Card - AI', icon: CreditCard, color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-950/40 border-indigo-300' },
     { id: 'Bank Transfer', label: 'Bank', icon: Landmark, color: 'text-purple-600 bg-purple-50 dark:bg-purple-950/40 border-purple-300' },
     { id: 'ST Bank Transfer', label: 'ST Bank', icon: Building2, color: 'text-amber-600 bg-amber-50 dark:bg-amber-950/40 border-amber-300' },
     { id: 'AIR Bank Transfer', label: 'AIR Bank', icon: Plane, color: 'text-sky-600 bg-sky-50 dark:bg-sky-950/40 border-sky-300' },

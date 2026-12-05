@@ -35,6 +35,18 @@ export type OnlinePaymentRecordInput = {
  * 3. Updates the Invoice (`paidAmount`, `dueAmount`, `status`)
  * 4. Updates the linked Job Sheet (`paidAmount`, `dueAmount`, `paymentStatus`, `history`) if linked
  */
+export function resolveStripePaymentMethod(company?: Partial<CompanyProfile> | null): PaymentMethod {
+  const configured = company?.onlinePaymentMethodLabel;
+  if (configured && configured !== 'Card Payment') {
+    return configured;
+  }
+  const name = (company?.name || '').toLowerCase();
+  const prefix = (company?.invoicePrefix || '').toUpperCase();
+  if (name.includes('sign today') || prefix === 'ST') return 'Stripe ST';
+  if (name.includes('today ai') || prefix === 'TA') return 'Stripe TA';
+  return 'Stripe PT';
+}
+
 export async function recordOnlineInvoicePayment(
   input: OnlinePaymentRecordInput
 ): Promise<{
@@ -49,7 +61,7 @@ export async function recordOnlineInvoicePayment(
     stripePaymentIntentId,
     stripeSessionId,
     payerEmail,
-    paymentMethodLabel = 'Card Payment',
+    paymentMethodLabel,
   } = input;
 
   if (!invoiceDocId || amountPaidGbp <= 0) {
@@ -76,8 +88,8 @@ export async function recordOnlineInvoicePayment(
     };
   }
 
-  // Resolve payment method label from Company Profile if configured
-  let resolvedPaymentMethod: PaymentMethod = paymentMethodLabel;
+  // Resolve payment method label from Company Profile (Stripe PT / Stripe TA / Stripe ST)
+  let resolvedPaymentMethod: PaymentMethod = paymentMethodLabel || 'Stripe PT';
   let companyNameForDesc = '';
   if (invData.companyProfileId) {
     try {
@@ -85,9 +97,7 @@ export async function recordOnlineInvoicePayment(
       if (profSnap.exists()) {
         const prof = profSnap.data() as CompanyProfile;
         companyNameForDesc = prof.name || '';
-        if (prof.onlinePaymentMethodLabel) {
-          resolvedPaymentMethod = prof.onlinePaymentMethodLabel;
-        }
+        resolvedPaymentMethod = resolveStripePaymentMethod(prof);
       }
     } catch (err) {
       console.error('Could not load company profile for online payment method:', err);

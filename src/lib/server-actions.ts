@@ -785,7 +785,7 @@ export async function getTillStats() {
                 dailySales += amount;
                 if (data.paymentMethod === 'Cash') {
                     cashTotal += amount;
-                } else if (data.paymentMethod === 'Card Payment') {
+                } else if (['Card Payment', 'Card Payment - AI', 'Stripe PT', 'Stripe TA', 'Stripe ST'].includes(data.paymentMethod)) {
                     cardTotal += amount;
                 } else if (['Bank Transfer', 'ST Bank Transfer', 'AIR Bank Transfer'].includes(data.paymentMethod)) {
                     bankTotal += amount;

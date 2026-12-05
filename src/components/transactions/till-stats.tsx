@@ -47,6 +47,8 @@ export function TillStats({ transactions, loading, dateLabel = "Selected Day" }:
     let cashCount = 0;
     let cardTotal = 0;
     let cardCount = 0;
+    let cardAiTotal = 0;
+    let cardAiCount = 0;
     let bankTotal = 0;
     let bankCount = 0;
     let stTotal = 0;
@@ -64,6 +66,9 @@ export function TillStats({ transactions, loading, dateLabel = "Selected Day" }:
       } else if (t.paymentMethod === 'Card Payment') {
         cardTotal += amount;
         cardCount += 1;
+      } else if (t.paymentMethod === 'Card Payment - AI') {
+        cardAiTotal += amount;
+        cardAiCount += 1;
       } else if (t.paymentMethod === 'Bank Transfer') {
         bankTotal += amount;
         bankCount += 1;
@@ -83,6 +88,8 @@ export function TillStats({ transactions, loading, dateLabel = "Selected Day" }:
       cashCount,
       cardTotal,
       cardCount,
+      cardAiTotal,
+      cardAiCount,
       bankTotal,
       bankCount,
       stTotal,
@@ -96,7 +103,7 @@ export function TillStats({ transactions, loading, dateLabel = "Selected Day" }:
 
   if (transactions && stats) {
     return (
-      <div className="grid gap-3.5 grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
+      <div className="grid gap-3.5 grid-cols-2 md:grid-cols-4 lg:grid-cols-7">
         <StatCard
           title="Total Sales"
           value={stats.totalSales}
@@ -120,6 +127,14 @@ export function TillStats({ transactions, loading, dateLabel = "Selected Day" }:
           loading={isLoading}
           description={`${stats.cardCount} ${stats.cardCount === 1 ? 'sale' : 'sales'}`}
           className="border-blue-200/70 dark:border-blue-900/50 bg-gradient-to-br from-blue-50/40 to-white dark:from-blue-950/20 dark:to-slate-900"
+        />
+        <StatCard
+          title="Card Payment - AI"
+          value={stats.cardAiTotal}
+          icon={CreditCard}
+          loading={isLoading}
+          description={`${stats.cardAiCount} ${stats.cardAiCount === 1 ? 'sale' : 'sales'}`}
+          className="border-indigo-200/70 dark:border-indigo-900/50 bg-gradient-to-br from-indigo-50/40 to-white dark:from-indigo-950/20 dark:to-slate-900"
         />
         <StatCard
           title="Bank Transfer"
