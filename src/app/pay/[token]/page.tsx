@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { InvoiceView } from '@/components/invoices/invoice-view';
+import { PaymentMethodBadges } from '@/components/invoices/payment-method-badges';
 import { exportToPdfA4 } from '@/lib/pdf-utils';
 import type { CompanyProfile, Invoice } from '@/lib/types';
 
@@ -164,7 +165,11 @@ export default function PublicInvoicePayPage() {
           <div className="flex items-center gap-3 min-w-0">
             {companyProfile?.logoUrl ? (
               <img
-                src={companyProfile.logoUrl}
+                src={
+                  companyProfile.logoUrl.startsWith('data:') || companyProfile.logoUrl.startsWith('/')
+                    ? companyProfile.logoUrl
+                    : `/api/companies/logo?url=${encodeURIComponent(companyProfile.logoUrl)}`
+                }
                 alt={companyProfile.name}
                 className="h-9 w-auto object-contain shrink-0"
               />
@@ -284,16 +289,8 @@ export default function PublicInvoicePayPage() {
                   <span className="text-xs font-medium text-muted-foreground">amount due</span>
                 </p>
                 {canPayOnline ? (
-                  <div className="flex items-center gap-1.5 pt-1 flex-wrap">
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded border bg-white text-black">
-                       Pay
-                    </span>
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded border bg-white text-slate-800">
-                      G Pay
-                    </span>
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded border bg-white text-slate-700">
-                      Visa / Mastercard / Amex
-                    </span>
+                  <div className="pt-1.5">
+                    <PaymentMethodBadges size="md" />
                   </div>
                 ) : (
                   <p className="text-xs text-muted-foreground flex items-center gap-1.5 pt-1">

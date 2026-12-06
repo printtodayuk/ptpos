@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { format } from 'date-fns';
 import QRCode from 'qrcode';
+import { PaymentMethodBadges } from './payment-method-badges';
 import type { Invoice, CompanyProfile } from '@/lib/types';
 
 type InvoiceViewProps = {
@@ -14,6 +15,17 @@ type InvoiceViewProps = {
 export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceViewProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [resolvedPayUrl, setResolvedPayUrl] = useState<string | null>(paymentUrl || null);
+  const [logoLoadFailed, setLogoLoadFailed] = useState(false);
+
+  useEffect(() => {
+    setLogoLoadFailed(false);
+  }, [companyProfile?.logoUrl]);
+
+  const proxiedLogoUrl = companyProfile?.logoUrl
+    ? companyProfile.logoUrl.startsWith('data:') || companyProfile.logoUrl.startsWith('/')
+      ? companyProfile.logoUrl
+      : `/api/companies/logo?url=${encodeURIComponent(companyProfile.logoUrl)}`
+    : null;
 
   useEffect(() => {
     if (paymentUrl) {
@@ -99,10 +111,10 @@ export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceView
             </h1>
           </div>
           <div className="col-span-4 flex justify-center">
-            {companyProfile?.logoUrl ? (
+            {proxiedLogoUrl && !logoLoadFailed ? (
               <img
-                src={companyProfile.logoUrl}
-                alt={companyProfile.name}
+                src={proxiedLogoUrl}
+                alt={companyProfile?.name || 'Company Logo'}
                 className="max-h-16 max-w-[190px] w-auto h-auto object-contain block"
                 style={{
                   maxHeight: '64px',
@@ -111,7 +123,7 @@ export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceView
                   height: 'auto',
                   objectFit: 'contain',
                 }}
-                crossOrigin="anonymous"
+                onError={() => setLogoLoadFailed(true)}
               />
             ) : (
               <div className="text-[18px] font-bold tracking-tight text-black uppercase text-center">
@@ -295,18 +307,8 @@ export function InvoiceView({ invoice, companyProfile, paymentUrl }: InvoiceView
                   >
                     View and pay online
                   </a>
-                  {/* Apple Pay, Google Pay & Card Badges */}
-                  <div className="flex items-center gap-1.5 flex-wrap font-sans">
-                    <span className="inline-flex items-center justify-center px-2 py-0.5 rounded border border-gray-400 bg-white text-[10.5px] font-bold text-black leading-none h-[22px]">
-                       Pay
-                    </span>
-                    <span className="inline-flex items-center justify-center px-2 py-0.5 rounded border border-gray-400 bg-white text-[10.5px] font-bold text-gray-800 leading-none h-[22px]">
-                      G Pay
-                    </span>
-                    <span className="inline-flex items-center justify-center px-2 py-0.5 rounded border border-gray-400 bg-white text-[10px] font-semibold text-gray-700 leading-none h-[22px]">
-                      Card
-                    </span>
-                  </div>
+                  {/* Apple Pay, Google Pay, Visa, Mastercard & Card Badges */}
+                  <PaymentMethodBadges size="compact" />
                 </div>
               </div>
             )}
