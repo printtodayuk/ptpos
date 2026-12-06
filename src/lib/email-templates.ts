@@ -82,8 +82,11 @@ function buildDocumentEmailHtml({
         <a href="${escapeHtml(paymentUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:14px 28px;border-radius:10px;background-color:#0078C8;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;letter-spacing:0.01em;">
           Pay Now Online (${totalFormatted})
         </a>
-        <div style="margin-top:8px;font-size:11px;color:#64748b;">
-          Pay securely with Apple Pay, Google Pay, or Debit/Credit Card
+        <div style="margin-top:10px;text-align:center;">
+          <span style="display:inline-block;margin:2px 3px;padding:4px 9px;border-radius:5px;background-color:#000000;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.01em;">Apple Pay</span>
+          <span style="display:inline-block;margin:2px 3px;padding:4px 9px;border-radius:5px;background-color:#ffffff;border:1px solid #cbd5e1;color:#3c4043;font-size:11px;font-weight:700;"><span style="color:#4285F4;">G</span> Pay</span>
+          <span style="display:inline-block;margin:2px 3px;padding:4px 9px;border-radius:5px;background-color:#ffffff;border:1px solid #cbd5e1;color:#1A1F71;font-size:11px;font-weight:900;font-style:italic;letter-spacing:0.04em;">VISA</span>
+          <span style="display:inline-block;margin:2px 3px;padding:4px 9px;border-radius:5px;background-color:#ffffff;border:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:700;"><span style="color:#EB001B;">&#9679;</span><span style="color:#F79E1B;margin-left:-4px;">&#9679;</span> Mastercard</span>
         </div>
       </div>
     `

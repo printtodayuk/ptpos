@@ -26,7 +26,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { EmailChipsInput, EMAIL_REGEX, parsePendingEmails } from '@/components/ui/email-chips-input';
 import { InvoiceView } from './invoice-view';
 import { exportToPdfA4, generatePdfBase64A4 } from '@/lib/pdf-utils';
-import { getContacts } from '@/lib/server-actions-contacts';
+import { useCachedContacts } from '@/hooks/use-cached-contacts';
 import { ensureInvoicePaymentToken } from '@/lib/server-actions-invoices';
 import { getSmtpStatus } from '@/lib/server-actions-smtp';
 import { buildDefaultInvoiceMessage, buildInvoiceEmailHtml } from '@/lib/email-templates';
@@ -56,9 +56,9 @@ export function InvoiceViewDialog({
   const [paymentToken, setPaymentToken] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Contacts & SMTP status
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [contactsLoaded, setContactsLoaded] = useState(false);
+  // Contacts (shared persistent cache — 0 Firestore reads per open) & SMTP status
+  const { contacts, isLoading: contactsLoading } = useCachedContacts();
+  const contactsLoaded = !contactsLoading;
   const [smtpStatus, setSmtpStatus] = useState<{
     configured: boolean;
     fromEmail: string;
@@ -84,20 +84,17 @@ export function InvoiceViewDialog({
     [invoice, companyProfiles]
   );
 
-  // Fetch contacts & SMTP status whenever dialog opens
+  // Fetch SMTP status whenever dialog opens
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
-    Promise.all([getContacts(), getSmtpStatus()])
-      .then(([contactList, smtp]) => {
+    getSmtpStatus()
+      .then((smtp) => {
         if (!active) return;
-        setContacts(contactList);
-        setContactsLoaded(true);
         setSmtpStatus(smtp);
       })
       .catch((err) => {
-        console.error('Failed loading contacts or SMTP status:', err);
-        if (active) setContactsLoaded(true);
+        console.error('Failed loading SMTP status:', err);
       });
 
     return () => {
@@ -199,7 +196,7 @@ export function InvoiceViewDialog({
     const printContent = viewRef.current.innerHTML;
     const printWindow = window.open('', '_blank', 'height=800,width=800');
     if (printWindow) {
-      printWindow.document.write('<html><head><title>Print Invoice</title>');
+      printWindow.document.write(`<html><head><base href="${window.location.origin}/" /><title>Print Invoice</title>`);
       printWindow.document.write(`<style>
         @media print { 
             @page { size: A4; margin: 0; } 

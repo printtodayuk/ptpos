@@ -27,22 +27,24 @@ export function QuotationView({ quotation, companyProfile }: QuotationViewProps)
             {companyProfile ? (
               companyProfile.logoUrl ? (
                 <img
-                  src={companyProfile.logoUrl}
+                  src={
+                    companyProfile.logoUrl.startsWith('data:') || companyProfile.logoUrl.startsWith('/')
+                      ? companyProfile.logoUrl
+                      : `/api/companies/logo?url=${encodeURIComponent(companyProfile.logoUrl)}`
+                  }
                   alt={companyProfile.name}
                   className="max-h-16 max-w-[200px] w-auto h-auto object-contain block"
                   style={{ maxHeight: '60px', maxWidth: '200px', width: 'auto', height: 'auto', objectFit: 'contain' }}
-                  crossOrigin="anonymous"
                 />
               ) : (
                 <p className="text-lg font-bold">{companyProfile.name}</p>
               )
             ) : (
               <img 
-                src="https://ssl.prcdn.com/uk/branddemand/T1Q/Logo%20for%20Signature.png?1700078679"
+                src={`/api/companies/logo?url=${encodeURIComponent('https://ssl.prcdn.com/uk/branddemand/T1Q/Logo%20for%20Signature.png?1700078679')}`}
                 alt="Print Today Logo"
                 className="max-h-16 max-w-[200px] w-auto h-auto object-contain block"
                 style={{ maxHeight: '60px', maxWidth: '200px', width: 'auto', height: 'auto', objectFit: 'contain' }}
-                crossOrigin="anonymous"
               />
             )}
           </div>
