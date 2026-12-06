@@ -7,8 +7,7 @@ import { format } from 'date-fns';
 import { Calendar as CalendarIcon, Loader2, PlusCircle, Trash2, Lock, UserPlus, Sparkles, User, Package, FileText, SlidersHorizontal, CreditCard } from 'lucide-react';
 import { enGB } from 'date-fns/locale';
 import Link from 'next/link';
-import { collection, onSnapshot, orderBy, query, limit } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { useCachedContacts } from '@/hooks/use-cached-contacts';
 
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
@@ -64,7 +63,7 @@ export function QuotationForm({ onQuotationAdded, quotationToEdit }: QuotationFo
   const { toast } = useToast();
   const { operator: loggedInOperator, operators: dynamicOperators } = useSession();
   const [lastQuotation, setLastQuotation] = useState<Quotation | null>(null);
-  const [contacts, setContacts] = useState<Contact[]>([]);
+  const { contacts } = useCachedContacts();
   const [companyProfiles, setCompanyProfiles] = useState<CompanyProfile[]>([]);
 
   const isEditMode = !!quotationToEdit;
@@ -94,23 +93,6 @@ export function QuotationForm({ onQuotationAdded, quotationToEdit }: QuotationFo
       active = false;
     };
   }, [quotationToEdit, form]);
-
-  // Real-time contacts listener to ensure latest data is always available
-  useEffect(() => {
-    const q = query(collection(db, 'contacts'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map((doc) => {
-        const d = doc.data();
-        return {
-          ...d,
-          id: doc.id,
-          createdAt: d.createdAt?.toDate?.()?.toISOString() || new Date().toISOString(),
-        } as Contact;
-      });
-      setContacts(data);
-    });
-    return () => unsubscribe();
-  }, []);
 
   useEffect(() => {
     const defaultProfile =

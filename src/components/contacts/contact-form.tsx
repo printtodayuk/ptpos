@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ContactSchema } from '@/lib/types';
 import { addContact } from '@/lib/server-actions-contacts';
+import { syncSharedContacts } from '@/hooks/use-cached-contacts';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -38,6 +39,7 @@ export function ContactForm() {
     startTransition(async () => {
       const result = await addContact(data);
       if (result.success) {
+        syncSharedContacts('delta');
         toast({
           title: 'Success!',
           description: "We've received your information.",

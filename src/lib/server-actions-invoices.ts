@@ -286,6 +286,7 @@ export async function saveInvoice(
             await updateDoc(jsRef, {
               invoiceNumber: newInvoiceId,
               history: [...(jsData.history || []), historyEntry],
+              updatedAt: serverTimestamp(),
             });
           }
         } catch (jsErr) {

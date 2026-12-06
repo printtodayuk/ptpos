@@ -6,8 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { addDays, format } from 'date-fns';
 import { Loader2, PlusCircle, Trash2, Calendar as CalendarIcon, Sparkles, User, Package, FileText, SlidersHorizontal, CreditCard } from 'lucide-react';
 import { z } from 'zod';
-import { collection, onSnapshot, orderBy, query, limit } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { useCachedContacts } from '@/hooks/use-cached-contacts';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,7 +36,7 @@ type InvoiceFormProps = {
 
 export function InvoiceForm({ companyProfiles, invoiceToEdit, jobSheetToInvoice, onSuccess, onCancel }: InvoiceFormProps) {
     const [isPending, startTransition] = useTransition();
-    const [contacts, setContacts] = useState<Contact[]>([]);
+    const { contacts } = useCachedContacts();
     const { toast } = useToast();
 
     const isEditMode = !!invoiceToEdit;
@@ -150,23 +149,6 @@ export function InvoiceForm({ companyProfiles, invoiceToEdit, jobSheetToInvoice,
     const watchedDiscountValue = form.watch('discountValue');
     const watchedClientName = form.watch('clientName');
     const watchedCompanyName = form.watch('companyName');
-
-    // Real-time contacts listener to ensure latest data is always available
-    useEffect(() => {
-        const q = query(collection(db, 'contacts'), orderBy('createdAt', 'desc'));
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            const data = snapshot.docs.map((doc) => {
-                const d = doc.data();
-                return {
-                    ...d,
-                    id: doc.id,
-                    createdAt: d.createdAt?.toDate?.()?.toISOString() || new Date().toISOString(),
-                } as Contact;
-            });
-            setContacts(data);
-        });
-        return () => unsubscribe();
-    }, []);
 
     // Auto-fill logic from contacts (Name match)
     // Logic updated to allow triggers in Edit Mode if address is empty

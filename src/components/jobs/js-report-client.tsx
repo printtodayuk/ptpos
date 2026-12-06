@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useTransition, useEffect, useCallback, useMemo } from 'react';
-import { getAllJobSheets, searchJobSheets, exportAllJobSheets, deleteJobSheet } from '@/lib/server-actions-jobs';
+import { syncJobSheetsDelta, exportAllJobSheets, deleteJobSheet } from '@/lib/server-actions-jobs';
 import { getJobSheetLinkedSummary, type LinkedRecordSummary } from '@/lib/server-actions-cascade-delete';
 import { getCompanyProfiles } from '@/lib/server-actions-invoices';
 import { InvoiceForm } from '@/components/invoices/invoice-form';
@@ -10,7 +10,13 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Loader2, Search, Download, Filter, RefreshCw, AlertTriangle } from 'lucide-react';
-import { getCachedData, setCachedData, invalidateCache } from '@/lib/client-cache';
+import {
+  getPersistentCache,
+  setPersistentCache,
+  mergeDeltaItems,
+  patchPersistentList,
+  invalidateCache,
+} from '@/lib/client-cache';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -75,23 +81,31 @@ export function JsReportClient() {
   const { toast } = useToast();
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
-  const fetchJobSheets = useCallback((forceRefresh: boolean = false) => {
-    if (!forceRefresh) {
-      const cached = getCachedData<JobSheet[]>('job_sheets_all');
-      if (cached) {
-        setAllJobSheets(cached);
+  const fetchJobSheets = useCallback((mode: 'auto' | 'delta' | 'full' = 'auto') => {
+    startSearchTransition(async () => {
+      const cached = mode === 'full' ? null : await getPersistentCache<JobSheet[]>('job_sheets_all');
+      if (cached && mode !== 'full') {
+        setAllJobSheets(cached.data);
+      }
+
+      // Skip delta check on 'auto' if synced within the last 30 seconds
+      if (cached && mode === 'auto' && Date.now() - cached.timestamp < 30 * 1000) {
         return;
       }
-    }
-    startSearchTransition(async () => {
-      const data = await getAllJobSheets();
-      setCachedData('job_sheets_all', data);
-      setAllJobSheets(data);
+
+      const res = await syncJobSheetsDelta(cached ? cached.lastSyncMs : undefined);
+      const nextList =
+        res.mode === 'full' || !cached
+          ? res.items
+          : mergeDeltaItems(cached.data, res.items, res.deletedIds);
+
+      await setPersistentCache('job_sheets_all', nextList, res.serverTimeMs);
+      setAllJobSheets(nextList);
     });
   }, []);
 
   useEffect(() => {
-    fetchJobSheets();
+    fetchJobSheets('auto');
   }, [fetchJobSheets]);
 
   const results = useMemo(() => {
@@ -232,10 +246,13 @@ export function JsReportClient() {
     const result = await deleteJobSheet(jobSheetToDelete.id, { cascade: cascadeDelete });
     setIsDeleting(false);
     if (result.success) {
+      const deletedId = jobSheetToDelete.id;
       toast({ title: 'Success', description: result.message || 'Job Sheet deleted.' });
-      invalidateCache('job_sheets_all');
+      setAllJobSheets((prev) => prev.filter((js) => js.id !== deletedId));
+      await patchPersistentList<JobSheet>('job_sheets_all', (items) =>
+        items.filter((js) => js.id !== deletedId)
+      );
       invalidateCache('transactions_all');
-      fetchJobSheets(true);
       setIsPinDialogOpen(false);
       setJobSheetToDelete(null);
       setPin('');
@@ -263,16 +280,15 @@ export function JsReportClient() {
   const handleUpdate = () => {
     setIsEditDialogOpen(false);
     setJobSheetToEdit(null);
-    invalidateCache('job_sheets_all');
-    fetchJobSheets(true);
+    fetchJobSheets('delta');
   };
   
   const handlePaymentSuccess = (transaction: Transaction) => {
     setJobSheetToPay(null);
     setLastTransaction(transaction);
     toast({ title: 'Success', description: `Payment recorded. Transaction ID: ${transaction.transactionId}` });
-    invalidateCache('job_sheets_all');
-    fetchJobSheets(true);
+    invalidateCache('transactions_all');
+    fetchJobSheets('delta');
   };
 
   const jobStatusFilters: (JobSheetStatus | 'all')[] = ['all', ...jobSheetStatus];
@@ -317,8 +333,7 @@ export function JsReportClient() {
                   const jobId = jobSheetToInvoice.jobId;
                   setJobSheetToInvoice(null);
                   toast({ title: 'Success', description: `Invoice created from Job Sheet ${jobId}.` });
-                  invalidateCache('job_sheets_all');
-                  fetchJobSheets(true);
+                  fetchJobSheets('delta');
                 }}
                 onCancel={() => setJobSheetToInvoice(null)}
               />
@@ -583,15 +598,20 @@ export function JsReportClient() {
               Export as CSV
             </Button>
             <Button
-              onClick={() => {
-                invalidateCache('job_sheets_all');
-                fetchJobSheets(true);
-                toast({ title: 'Refreshed', description: 'Job sheets reloaded from database.' });
+              onClick={(e) => {
+                const full = e.shiftKey;
+                fetchJobSheets(full ? 'full' : 'delta');
+                toast({
+                  title: full ? 'Full Sync Started' : 'Synced',
+                  description: full
+                    ? 'Reloading all job sheets from database.'
+                    : 'Synced latest job sheet changes (Shift+Click for full reload).',
+                });
               }}
               disabled={isSearching}
               variant="outline"
               size="icon"
-              title="Refresh job sheets"
+              title="Sync latest changes (Shift+Click for full reload)"
               className="min-h-[44px] min-w-[44px] md:h-10 md:w-10 shrink-0 rounded-xl"
             >
               <RefreshCw className={`h-4 w-4 ${isSearching ? 'animate-spin' : ''}`} />

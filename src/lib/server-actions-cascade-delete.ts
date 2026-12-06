@@ -8,6 +8,7 @@ import {
   getDocs,
   limit,
   query,
+  serverTimestamp,
   Timestamp,
   updateDoc,
   where,
@@ -16,6 +17,7 @@ import {
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/firebase';
 import { deleteS3Object } from '@/lib/s3-client';
+import { recordDeletionTombstones } from '@/lib/sync-meta';
 import type { JobSheet, Quotation } from '@/lib/types';
 
 export type LinkedRecordSummary = {
@@ -289,6 +291,14 @@ export async function deleteJobSheetCascade(
 
     await batch.commit();
 
+    await recordDeletionTombstones('jobSheets', [id]);
+    if (cascadeLinked && linked.transactions.length > 0) {
+      await recordDeletionTombstones(
+        'transactions',
+        linked.transactions.map((tx) => tx.id)
+      );
+    }
+
     if (cascadeLinked) {
       for (const exp of linked.stripeFeeExpenses) {
         if (exp.attachmentKey) {
@@ -368,12 +378,22 @@ export async function deleteInvoiceCascade(
       // Invoice-only delete: clear invoiceNumber link on JID while preserving JID & payments
       batch.update(doc(db, 'jobSheets', linked.jobSheetDocId), {
         invoiceNumber: null,
+        updatedAt: serverTimestamp(),
       });
     }
 
     await batch.commit();
 
     if (cascadeLinked) {
+      if (linked.jobSheetDocId) {
+        await recordDeletionTombstones('jobSheets', [linked.jobSheetDocId]);
+      }
+      if (linked.transactions.length > 0) {
+        await recordDeletionTombstones(
+          'transactions',
+          linked.transactions.map((tx) => tx.id)
+        );
+      }
       if (linked.jobId) {
         await unlockLinkedQuotation(linked.jobId);
       }

@@ -7,8 +7,7 @@ import { format } from 'date-fns';
 import { Calendar as CalendarIcon, Loader2, PlusCircle, Trash2, Lock, UserPlus, Sparkles, User, Package, FileText, SlidersHorizontal } from 'lucide-react';
 import { enGB } from 'date-fns/locale';
 import Link from 'next/link';
-import { collection, onSnapshot, orderBy, query, limit } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { useCachedContacts } from '@/hooks/use-cached-contacts';
 
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
@@ -65,7 +64,7 @@ export function JobSheetForm({ onJobSheetAdded, jobSheetToEdit, jobSheetToCreate
   const { toast } = useToast();
   const { operator: loggedInOperator, operators: dynamicOperators } = useSession();
   const [lastJobSheet, setLastJobSheet] = useState<JobSheet | null>(null);
-  const [contacts, setContacts] = useState<Contact[]>([]);
+  const { contacts } = useCachedContacts();
   
   const isEditMode = !!jobSheetToEdit;
   const isConversionMode = !!jobSheetToCreateFromQuotation;
@@ -80,23 +79,6 @@ export function JobSheetForm({ onJobSheetAdded, jobSheetToEdit, jobSheetToCreate
     control: form.control,
     name: 'jobItems',
   });
-
-  // Real-time contacts listener to ensure latest data is always available
-  useEffect(() => {
-    const q = query(collection(db, 'contacts'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map((doc) => {
-        const d = doc.data();
-        return {
-          ...d,
-          id: doc.id,
-          createdAt: d.createdAt?.toDate?.()?.toISOString() || new Date().toISOString(),
-        } as Contact;
-      });
-      setContacts(data);
-    });
-    return () => unsubscribe();
-  }, []);
   
   useEffect(() => {
     let newDefaultValues: Partial<FormValues> | null = null;

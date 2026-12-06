@@ -4,7 +4,7 @@
 import { useEffect, useState, useCallback, useTransition, useMemo } from 'react';
 import { format, startOfDay, endOfDay } from 'date-fns';
 import { DateRange } from 'react-day-picker';
-import { getAllTransactions, searchTransactions, deleteTransaction, bulkDeleteTransactions, bulkMarkAsChecked } from '@/lib/server-actions';
+import { syncTransactionsDelta, deleteTransaction, bulkDeleteTransactions, bulkMarkAsChecked } from '@/lib/server-actions';
 import { getCurrentNotice, saveNotice } from '@/lib/server-actions-notices';
 import { saveOperator, deleteOperator, setOperatorAdminAccess, renameOperator } from '@/lib/server-actions-operators';
 import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,7 +12,12 @@ import { Loader2, Search, Trash2, CheckCircle, Edit, Filter, Megaphone, Send, Us
 import type { Transaction, PaymentMethod } from '@/lib/types';
 import { paymentMethods } from '@/lib/types';
 import { useDebounce } from '@/hooks/use-debounce';
-import { getCachedData, setCachedData, invalidateCache } from '@/lib/client-cache';
+import {
+  getPersistentCache,
+  setPersistentCache,
+  mergeDeltaItems,
+  patchPersistentList,
+} from '@/lib/client-cache';
 import { cn, exportToCsv } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -113,23 +118,39 @@ export default function AdminPage() {
   const { toast } = useToast();
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
-  const fetchTransactions = useCallback((forceRefresh: boolean = false) => {
-    if (!forceRefresh) {
-      const cached = getCachedData<Transaction[]>('transactions_all');
-      if (cached) {
-        setAllTransactions(cached);
-        return;
-      }
-    }
-    startSearchTransition(async () => {
-      const data = await getAllTransactions();
-      setCachedData('transactions_all', data);
-      setAllTransactions(data);
+  const sortTransactionsNewestFirst = useCallback((list: Transaction[]) => {
+    return [...list].sort((a, b) => {
+      const ca = a.createdAt ? new Date(a.createdAt).getTime() : new Date(a.date).getTime();
+      const cb = b.createdAt ? new Date(b.createdAt).getTime() : new Date(b.date).getTime();
+      return cb - ca;
     });
   }, []);
 
+  const fetchTransactions = useCallback((mode: 'auto' | 'delta' | 'full' = 'auto') => {
+    startSearchTransition(async () => {
+      const cached = mode === 'full' ? null : await getPersistentCache<Transaction[]>('transactions_all');
+      if (cached && mode !== 'full') {
+        setAllTransactions(cached.data);
+      }
+
+      // Skip delta check on 'auto' if synced within the last 30 seconds
+      if (cached && mode === 'auto' && Date.now() - cached.timestamp < 30 * 1000) {
+        return;
+      }
+
+      const res = await syncTransactionsDelta(cached ? cached.lastSyncMs : undefined);
+      const nextList =
+        res.mode === 'full' || !cached
+          ? sortTransactionsNewestFirst(res.items)
+          : sortTransactionsNewestFirst(mergeDeltaItems(cached.data, res.items, res.deletedIds));
+
+      await setPersistentCache('transactions_all', nextList, res.serverTimeMs);
+      setAllTransactions(nextList);
+    });
+  }, [sortTransactionsNewestFirst]);
+
   useEffect(() => {
-    fetchTransactions();
+    fetchTransactions('auto');
   }, [fetchTransactions]);
 
   const results = useMemo(() => {
@@ -320,31 +341,45 @@ export default function AdminPage() {
   };
 
   const confirmDelete = async () => {
-    if (!transactionToDelete) return;
+    if (!transactionToDelete?.id) return;
+    const deletedId = transactionToDelete.id;
 
     setIsDeleting(true);
-    const result = await deleteTransaction(transactionToDelete.id!);
+    const result = await deleteTransaction(deletedId);
     setIsDeleting(false);
 
     if (result.success) {
       toast({ title: 'Success', description: 'Transaction deleted successfully.' });
-      invalidateCache('transactions_all');
-      fetchTransactions(true);
+      setAllTransactions((prev) => prev.filter((t) => t.id !== deletedId));
+      await patchPersistentList<Transaction>('transactions_all', (items) =>
+        items.filter((t) => t.id !== deletedId)
+      );
     } else {
       toast({ variant: 'destructive', title: 'Error', description: result.message });
     }
     setTransactionToDelete(null);
   };
 
-  const onTransactionChecked = () => {
-    invalidateCache('transactions_all');
-    fetchTransactions(true);
+  const onTransactionChecked = async (checkedId?: string) => {
+    if (checkedId) {
+      setAllTransactions((prev) =>
+        prev.map((t) =>
+          t.id === checkedId ? { ...t, adminChecked: true, checkedBy: 'admin' } : t
+        )
+      );
+      await patchPersistentList<Transaction>('transactions_all', (items) =>
+        items.map((t) =>
+          t.id === checkedId ? { ...t, adminChecked: true, checkedBy: 'admin' } : t
+        )
+      );
+    } else {
+      fetchTransactions('delta');
+    }
   };
   
   const handleUpdateSuccess = () => {
     setTransactionToEdit(null);
-    invalidateCache('transactions_all');
-    fetchTransactions(true);
+    fetchTransactions('delta');
   };
 
   const handleSelectionChange = (ids: string[]) => {
@@ -373,9 +408,29 @@ export default function AdminPage() {
         }
 
         if (result?.success) {
+            const targetIds = new Set(selectedTransactions);
             toast({ title: 'Success', description: result.message });
-            invalidateCache('transactions_all');
-            fetchTransactions(true);
+            if (bulkAction === 'delete') {
+              setAllTransactions((prev) => prev.filter((t) => !t.id || !targetIds.has(t.id)));
+              await patchPersistentList<Transaction>('transactions_all', (items) =>
+                items.filter((t) => !t.id || !targetIds.has(t.id))
+              );
+            } else if (bulkAction === 'check') {
+              setAllTransactions((prev) =>
+                prev.map((t) =>
+                  t.id && targetIds.has(t.id)
+                    ? { ...t, adminChecked: true, checkedBy: 'admin (bulk)' }
+                    : t
+                )
+              );
+              await patchPersistentList<Transaction>('transactions_all', (items) =>
+                items.map((t) =>
+                  t.id && targetIds.has(t.id)
+                    ? { ...t, adminChecked: true, checkedBy: 'admin (bulk)' }
+                    : t
+                )
+              );
+            }
         } else {
             toast({ variant: 'destructive', title: 'Error', description: result?.message || 'An error occurred.' });
         }
@@ -1100,15 +1155,20 @@ export default function AdminPage() {
               </div>
 
               <Button
-                onClick={() => {
-                  invalidateCache('transactions_all');
-                  fetchTransactions(true);
-                  toast({ title: 'Refreshed', description: 'Transactions reloaded from database.' });
+                onClick={(e) => {
+                  const full = e.shiftKey;
+                  fetchTransactions(full ? 'full' : 'delta');
+                  toast({
+                    title: full ? 'Full Sync Started' : 'Synced',
+                    description: full
+                      ? 'Reloading all transactions from database.'
+                      : 'Synced latest transaction changes (Shift+Click for full reload).',
+                  });
                 }}
                 disabled={isSearching}
                 variant="outline"
                 size="icon"
-                title="Refresh transactions"
+                title="Sync latest changes (Shift+Click for full reload)"
                 className="min-h-[44px] min-w-[44px] md:h-10 md:w-10 rounded-xl flex-shrink-0"
               >
                 <RefreshCw className={`h-4 w-4 ${isSearching ? 'animate-spin' : ''}`} />

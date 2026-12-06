@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { bulkAddContacts } from '@/lib/server-actions-contacts';
+import { syncSharedContacts } from '@/hooks/use-cached-contacts';
 
 export function BulkUploadDialog() {
   const [isOpen, setIsOpen] = useState(false);
@@ -83,6 +84,7 @@ export function BulkUploadDialog() {
 
         if (result.success) {
           setImportStats({ total: contactsToImport.length });
+          syncSharedContacts('delta');
           toast({ title: 'Import Complete', description: result.message });
           setTimeout(() => {
             setIsOpen(false);

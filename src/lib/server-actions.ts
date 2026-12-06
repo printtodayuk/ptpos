@@ -40,6 +40,7 @@ import { db } from '@/lib/firebase';
 import { startOfDay, endOfDay, parseISO, isValid } from 'date-fns';
 import { getLondonDateString } from '@/lib/london-time';
 import { syncLinkedInvoicesFromJobSheet, computeInvoicePaymentFields } from './invoice-sync';
+import { getDeletedIdsSince, recordDeletionTombstones } from './sync-meta';
 
 const CreateTransactionSchema = TransactionSchema.omit({
   id: true,
@@ -127,6 +128,7 @@ async function updateJobSheetPaymentStatus(jobId: string, transactionIdToExclude
         paidAmount: totalPaid,
         dueAmount: newDueAmount,
         paymentStatus: newPaymentStatus,
+        updatedAt: serverTimestamp(),
     });
 
     await syncLinkedInvoicesFromJobSheet(jobSheetSnapshot.docs[0].id, {
@@ -218,11 +220,19 @@ export async function addTransaction(
       const allocatedTid = `TID${String(nextCount).padStart(4, '0')}`;
 
       // 3. WRITE TRANSACTION
+      const resolvedInvoiceNumber =
+        validatedData.data.invoiceNumber ||
+        (jsSnap?.exists()
+          ? (jsSnap.data().invoiceNumber || jsSnap.data().irNumber || null)
+          : null);
+
       tx.set(newTxRef, {
         ...validatedData.data,
+        invoiceNumber: resolvedInvoiceNumber,
         transactionId: allocatedTid,
         date: Timestamp.fromDate(dateObj),
         createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
         adminChecked: false,
         checkedBy: null,
         jid: validatedData.data.jid || null,
@@ -246,6 +256,7 @@ export async function addTransaction(
           paidAmount: jsNewPaid,
           dueAmount: jsNewDue,
           paymentStatus: jsPaymentStatus,
+          updatedAt: serverTimestamp(),
         });
 
         for (const invSnap of invSnaps) {
@@ -334,6 +345,7 @@ export async function updateTransaction(
         ...validatedData.data,
         date: Timestamp.fromDate(validatedData.data.date as Date),
         jid: validatedData.data.jid || null,
+        updatedAt: serverTimestamp(),
     });
     
     if (originalTransaction.jid && originalTransaction.jid !== data.jid) {
@@ -519,6 +531,7 @@ export async function markTransactionAsChecked(id: string) {
     await updateDoc(transactionRef, {
       adminChecked: true,
       checkedBy: 'admin',
+      updatedAt: serverTimestamp(),
     });
     revalidatePath('/admin');
     revalidatePath('/reporting');
@@ -616,6 +629,20 @@ export async function getReportData({ searchTerm, startDate, endDate }: { search
   }
 }
 
+function mapTransactionDoc(docSnap: any): Transaction {
+  const data = docSnap.data();
+  return {
+    ...data,
+    id: docSnap.id,
+    date: (data.date as Timestamp)?.toDate ? (data.date as Timestamp).toDate() : new Date(data.date),
+    createdAt: (data.createdAt as Timestamp)?.toDate
+      ? (data.createdAt as Timestamp).toDate()
+      : data.createdAt
+      ? new Date(data.createdAt)
+      : undefined,
+  } as Transaction;
+}
+
 export async function getAllTransactions(): Promise<Transaction[]> {
   try {
     const q = query(
@@ -623,41 +650,35 @@ export async function getAllTransactions(): Promise<Transaction[]> {
       orderBy('createdAt', 'desc')
     );
     const querySnapshot = await getDocs(q);
+    const allTransactions = querySnapshot.docs.map(mapTransactionDoc);
 
-    let allTransactions = querySnapshot.docs.map((doc) => {
-      const data = doc.data();
-      return {
-        ...data,
-        id: doc.id,
-        date: (data.date as Timestamp).toDate(),
-        createdAt: (data.createdAt as Timestamp)?.toDate(),
-      } as Transaction;
-    });
+    // Only fetch linked jobSheets for invoicing transactions missing invoiceNumber (avoids ~2,000+ redundant reads)
+    const missingInvJids = [
+      ...new Set(
+        allTransactions
+          .filter((tx) => tx.type === 'invoicing' && tx.jid && !tx.invoiceNumber)
+          .map((tx) => tx.jid as string)
+      ),
+    ];
 
-    const jids = allTransactions.map(tx => tx.jid).filter((jid): jid is string => !!jid);
-    if (jids.length > 0) {
-      const uniqueJids = [...new Set(jids)];
-      const jidChunks = [];
-      for (let i = 0; i < uniqueJids.length; i += 30) {
-        jidChunks.push(uniqueJids.slice(i, i + 30));
-      }
-
+    if (missingInvJids.length > 0) {
       const jobSheetMap = new Map<string, JobSheet>();
-      for (const chunk of jidChunks) {
+      for (let i = 0; i < missingInvJids.length; i += 30) {
+        const chunk = missingInvJids.slice(i, i + 30);
         const jobSheetQuery = query(collection(db, 'jobSheets'), where('jobId', 'in', chunk));
         const jobSheetsSnapshot = await getDocs(jobSheetQuery);
-        jobSheetsSnapshot.docs.forEach(doc => {
-          const data = doc.data() as JobSheet;
+        jobSheetsSnapshot.docs.forEach((docSnap) => {
+          const data = docSnap.data() as JobSheet;
           if (data.jobId) jobSheetMap.set(data.jobId, data);
         });
       }
 
-      return allTransactions.map(tx => {
-        if (tx.jid && jobSheetMap.has(tx.jid)) {
+      return allTransactions.map((tx) => {
+        if (tx.jid && !tx.invoiceNumber && jobSheetMap.has(tx.jid)) {
           const jobSheet = jobSheetMap.get(tx.jid)!;
           return {
             ...tx,
-            invoiceNumber: tx.invoiceNumber || jobSheet.irNumber || '',
+            invoiceNumber: jobSheet.invoiceNumber || jobSheet.irNumber || '',
           };
         }
         return tx;
@@ -668,6 +689,63 @@ export async function getAllTransactions(): Promise<Transaction[]> {
   } catch (e) {
     console.error('Error fetching all transactions: ', e);
     return [];
+  }
+}
+
+export async function syncTransactionsDelta(sinceMs?: number): Promise<{
+  mode: 'full' | 'delta';
+  items: Transaction[];
+  deletedIds: string[];
+  serverTimeMs: number;
+}> {
+  const serverTimeMs = Date.now();
+
+  if (!sinceMs || sinceMs <= 0) {
+    const items = await getAllTransactions();
+    return { mode: 'full', items, deletedIds: [], serverTimeMs };
+  }
+
+  try {
+    const overlapTs = Timestamp.fromMillis(Math.max(0, sinceMs - 60 * 1000));
+    const [createdSnap, updatedSnap, deletedIds] = await Promise.all([
+      getDocs(query(collection(db, 'transactions'), where('createdAt', '>=', overlapTs))),
+      getDocs(query(collection(db, 'transactions'), where('updatedAt', '>=', overlapTs))),
+      getDeletedIdsSince('transactions', sinceMs),
+    ]);
+
+    const byId = new Map<string, Transaction>();
+    createdSnap.docs.forEach((d) => byId.set(d.id, mapTransactionDoc(d)));
+    updatedSnap.docs.forEach((d) => byId.set(d.id, mapTransactionDoc(d)));
+
+    let items = Array.from(byId.values());
+
+    // Enrich missing invoiceNumber only on this tiny delta batch
+    const missingJids = [
+      ...new Set(items.filter((t) => t.jid && !t.invoiceNumber).map((t) => t.jid as string)),
+    ];
+    if (missingJids.length > 0 && missingJids.length <= 30) {
+      const jsSnap = await getDocs(
+        query(collection(db, 'jobSheets'), where('jobId', 'in', missingJids))
+      );
+      const jsMap = new Map<string, JobSheet>();
+      jsSnap.docs.forEach((d) => {
+        const data = d.data() as JobSheet;
+        if (data.jobId) jsMap.set(data.jobId, data);
+      });
+      items = items.map((t) => {
+        if (t.jid && !t.invoiceNumber && jsMap.has(t.jid)) {
+          const js = jsMap.get(t.jid)!;
+          return { ...t, invoiceNumber: js.invoiceNumber || js.irNumber || '' };
+        }
+        return t;
+      });
+    }
+
+    return { mode: 'delta', items, deletedIds, serverTimeMs };
+  } catch (err) {
+    console.error('Error in syncTransactionsDelta, falling back to full:', err);
+    const items = await getAllTransactions();
+    return { mode: 'full', items, deletedIds: [], serverTimeMs };
   }
 }
 
@@ -820,6 +898,7 @@ export async function deleteTransaction(id: string) {
         const transactionData = transactionSnap.data() as Transaction;
         
         await deleteDoc(transactionRef);
+        await recordDeletionTombstones('transactions', [id]);
         
         if (transactionData.jid) {
             await updateJobSheetPaymentStatus(transactionData.jid, id);
@@ -865,6 +944,7 @@ export async function bulkDeleteTransactions(ids: string[]) {
             }
         }
         await batch.commit();
+        await recordDeletionTombstones('transactions', ids);
 
         for (const jid of jidsToUpdate) {
             await updateJobSheetPaymentStatus(jid);
@@ -897,6 +977,7 @@ export async function bulkMarkAsChecked(ids: string[]) {
             batch.update(docRef, {
                 adminChecked: true,
                 checkedBy: 'admin (bulk)',
+                updatedAt: serverTimestamp(),
             });
         });
         await batch.commit();

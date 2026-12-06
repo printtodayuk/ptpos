@@ -25,9 +25,9 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { FeatureGuard } from '@/components/features/feature-guard';
-import { invalidateCache } from '@/lib/client-cache';
+import { getPersistentCache, setPersistentCache, invalidateCache } from '@/lib/client-cache';
 
-import { getCompanyProfiles, getInvoices, deleteInvoice } from '@/lib/server-actions-invoices';
+import { getCompanyProfiles, deleteInvoice } from '@/lib/server-actions-invoices';
 import { getInvoiceLinkedSummary, type LinkedRecordSummary } from '@/lib/server-actions-cascade-delete';
 import type { CompanyProfile, Invoice } from '@/lib/types';
 
@@ -48,21 +48,23 @@ export default function InvoicesPage() {
   const [cascadeDelete, setCascadeDelete] = useState(false);
   const [isDeletingInvoice, setIsDeletingInvoice] = useState(false);
 
-  const fetchData = () => {
+  const fetchProfiles = () => {
     startLoading(async () => {
-      const [profilesData, invoicesData] = await Promise.all([
-        getCompanyProfiles(),
-        getInvoices(),
-      ]);
+      const cached = await getPersistentCache<CompanyProfile[]>('company_profiles_all');
+      if (cached && Date.now() - cached.timestamp < 10 * 60 * 1000) {
+        setProfiles(cached.data);
+        return;
+      }
+      const profilesData = await getCompanyProfiles();
+      await setPersistentCache('company_profiles_all', profilesData);
       setProfiles(profilesData);
-      setInvoices(invoicesData);
     });
   };
 
   useEffect(() => {
-    fetchData();
+    fetchProfiles();
 
-    // Live listener so changes to linked JIDs (prices, payments, status, delivery) reflect immediately
+    // Single live listener (removed duplicate getInvoices() call that doubled reads on every load/save)
     const q = query(collection(db, 'invoices'), orderBy('createdAt', 'desc'));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const liveInvoices = snapshot.docs.map((d) => {
@@ -94,7 +96,6 @@ export default function InvoicesPage() {
     setIsInvoiceDialogOpen(false);
     setInvoiceToEdit(null);
     toast({ title: 'Success', description: 'Invoice saved.' });
-    fetchData();
   };
 
   const handleEditInvoice = (invoice: Invoice) => {
@@ -152,7 +153,6 @@ export default function InvoicesPage() {
       if (cascadeDelete) {
         invalidateCache('transactions_all');
       }
-      fetchData();
       setInvoiceToDelete(null);
     } else {
       toast({ variant: 'destructive', title: 'Error', description: result.message });
@@ -183,7 +183,7 @@ export default function InvoicesPage() {
           companyProfiles={profiles}
           isOpen={!!liveInvoiceToView}
           onClose={() => setInvoiceToView(null)}
-          onEmailSent={fetchData}
+          onEmailSent={() => {}}
         />
 
         <DeliveryEmailDialog
@@ -191,7 +191,7 @@ export default function InvoicesPage() {
           companyProfiles={profiles}
           isOpen={!!invoiceForDelivery}
           onClose={() => setInvoiceForDelivery(null)}
-          onSuccess={fetchData}
+          onSuccess={() => {}}
         />
 
         <AlertDialog
@@ -338,7 +338,7 @@ export default function InvoicesPage() {
                 onDelete={setInvoiceToDelete}
                 onView={handleViewInvoice}
                 onDeliveryEmail={setInvoiceForDelivery}
-                onStatusChange={fetchData}
+                onStatusChange={() => {}}
               />
             )}
           </CardContent>

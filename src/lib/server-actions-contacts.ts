@@ -14,12 +14,14 @@ import {
   updateDoc,
   deleteDoc,
   limit,
+  where,
 } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import type { Contact } from '@/lib/types';
 import { ContactSchema } from '@/lib/types';
 import { db } from '@/lib/firebase';
+import { getDeletedIdsSince, recordDeletionTombstones } from '@/lib/sync-meta';
 
 const CreateContactSchema = ContactSchema.omit({
   id: true,
@@ -37,13 +39,14 @@ export async function addContact(data: z.infer<typeof CreateContactSchema>) {
   }
 
   try {
-    await addDoc(collection(db, 'contacts'), {
+    const createdRef = await addDoc(collection(db, 'contacts'), {
       ...validatedData.data,
       createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     });
 
     revalidatePath('/contact-list');
-    return { success: true, message: 'Contact saved successfully.' };
+    return { success: true, message: 'Contact saved successfully.', id: createdRef.id };
   } catch (error) {
     console.error('Error adding contact:', error);
     return {
@@ -68,7 +71,10 @@ export async function updateContact(id: string, data: z.infer<typeof CreateConta
 
   try {
     const contactRef = doc(db, 'contacts', id);
-    await updateDoc(contactRef, validatedData.data);
+    await updateDoc(contactRef, {
+      ...validatedData.data,
+      updatedAt: serverTimestamp(),
+    });
 
     revalidatePath('/contact-list');
     revalidatePath('/job-sheet');
@@ -90,6 +96,7 @@ export async function deleteContact(id: string) {
   try {
     const contactRef = doc(db, 'contacts', id);
     await deleteDoc(contactRef);
+    await recordDeletionTombstones('contacts', [id]);
     revalidatePath('/contact-list');
     return { success: true, message: 'Contact deleted successfully.' };
   } catch (error) {
@@ -123,6 +130,7 @@ export async function bulkAddContacts(contacts: z.infer<typeof CreateContactSche
           batch.set(contactRef, {
             ...validated.data,
             createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
           });
           successCount++;
         }
@@ -138,22 +146,65 @@ export async function bulkAddContacts(contacts: z.infer<typeof CreateContactSche
   }
 }
 
+function mapContactDoc(docSnap: any): Contact {
+  const data = docSnap.data();
+  const createdAtTimestamp = data.createdAt as Timestamp | undefined;
+  return {
+    ...data,
+    id: docSnap.id,
+    createdAt: createdAtTimestamp?.toDate
+      ? createdAtTimestamp.toDate().toISOString()
+      : data.createdAt
+      ? String(data.createdAt)
+      : new Date().toISOString(),
+  } as Contact;
+}
+
 export async function getContacts(): Promise<Contact[]> {
   try {
     const q = query(collection(db, 'contacts'), orderBy('createdAt', 'desc'));
     const querySnapshot = await getDocs(q);
-    
-    return querySnapshot.docs.map((doc) => {
-      const data = doc.data();
-      const createdAtTimestamp = data.createdAt as Timestamp;
-      return {
-        ...data,
-        id: doc.id,
-        createdAt: createdAtTimestamp ? createdAtTimestamp.toDate().toISOString() : new Date().toISOString(),
-      } as Contact;
-    });
+    return querySnapshot.docs.map(mapContactDoc);
   } catch (e) {
     console.error('Error fetching contacts:', e);
     return [];
+  }
+}
+
+export async function syncContactsDelta(sinceMs?: number): Promise<{
+  mode: 'full' | 'delta';
+  items: Contact[];
+  deletedIds: string[];
+  serverTimeMs: number;
+}> {
+  const serverTimeMs = Date.now();
+
+  if (!sinceMs || sinceMs <= 0) {
+    const items = await getContacts();
+    return { mode: 'full', items, deletedIds: [], serverTimeMs };
+  }
+
+  try {
+    const overlapTs = Timestamp.fromMillis(Math.max(0, sinceMs - 60 * 1000));
+    const [createdSnap, updatedSnap, deletedIds] = await Promise.all([
+      getDocs(query(collection(db, 'contacts'), where('createdAt', '>=', overlapTs))),
+      getDocs(query(collection(db, 'contacts'), where('updatedAt', '>=', overlapTs))),
+      getDeletedIdsSince('contacts', sinceMs),
+    ]);
+
+    const byId = new Map<string, Contact>();
+    createdSnap.docs.forEach((d) => byId.set(d.id, mapContactDoc(d)));
+    updatedSnap.docs.forEach((d) => byId.set(d.id, mapContactDoc(d)));
+
+    return {
+      mode: 'delta',
+      items: Array.from(byId.values()),
+      deletedIds,
+      serverTimeMs,
+    };
+  } catch (err) {
+    console.error('Error in syncContactsDelta, falling back to full:', err);
+    const items = await getContacts();
+    return { mode: 'full', items, deletedIds: [], serverTimeMs };
   }
 }

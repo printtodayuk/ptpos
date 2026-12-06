@@ -2,7 +2,9 @@
 'use client';
 
 import { useEffect, useState, useTransition, useMemo, useCallback } from 'react';
-import { getContacts, updateContact, deleteContact } from '@/lib/server-actions-contacts';
+import { updateContact, deleteContact } from '@/lib/server-actions-contacts';
+import { useCachedContacts, syncSharedContacts } from '@/hooks/use-cached-contacts';
+import { patchPersistentList } from '@/lib/client-cache';
 import type { Contact } from '@/lib/types';
 import { ContactSchema } from '@/lib/types';
 import { Card, CardContent } from '@/components/ui/card';
@@ -29,12 +31,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useToast } from '@/hooks/use-toast';
 import { z } from 'zod';
 
-import { getCachedData, setCachedData, invalidateCache } from '@/lib/client-cache';
 import { RefreshCw } from 'lucide-react';
 
 export function ContactList() {
+  const { contacts: sharedContacts, isLoading: isContactsLoading, refreshContacts } = useCachedContacts();
   const [contacts, setContacts] = useState<Contact[]>([]);
-  const [isLoading, startLoadingTransition] = useTransition();
+  const [isRefreshing, startLoadingTransition] = useTransition();
+  const isLoading = isContactsLoading || isRefreshing;
   const [isDeleting, setIsDeleting] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -46,24 +49,15 @@ export function ContactList() {
   const itemsPerPage = 50;
   const { toast } = useToast();
 
-  const fetchContacts = useCallback((forceRefresh: boolean = false) => {
-    if (!forceRefresh) {
-      const cached = getCachedData<Contact[]>('contacts_all');
-      if (cached) {
-        setContacts(cached);
-        return;
-      }
-    }
-    startLoadingTransition(async () => {
-      const data = await getContacts();
-      setCachedData('contacts_all', data);
-      setContacts(data);
-    });
-  }, []);
-
   useEffect(() => {
-    fetchContacts();
-  }, [fetchContacts]);
+    setContacts(sharedContacts);
+  }, [sharedContacts]);
+
+  const fetchContacts = useCallback((forceFull: boolean = false) => {
+    startLoadingTransition(async () => {
+      await refreshContacts(forceFull);
+    });
+  }, [refreshContacts]);
 
   const handleCopy = (contact: Contact) => {
     const addressParts = [
@@ -88,13 +82,16 @@ export function ContactList() {
   
   const handleDelete = async () => {
     if (!contactToDelete?.id) return;
+    const deletedId = contactToDelete.id;
     setIsDeleting(true);
-    const result = await deleteContact(contactToDelete.id);
+    const result = await deleteContact(deletedId);
     setIsDeleting(false);
     if (result.success) {
       toast({ title: 'Success', description: result.message });
-      invalidateCache('contacts_all');
-      fetchContacts(true);
+      setContacts((prev) => prev.filter((c) => c.id !== deletedId));
+      await patchPersistentList<Contact>('contacts_all', (items) =>
+        items.filter((c) => c.id !== deletedId)
+      );
     } else {
       toast({ variant: 'destructive', title: 'Error', description: result.message });
     }
@@ -149,8 +146,8 @@ export function ContactList() {
         onClose={() => setContactToEdit(null)} 
         onSuccess={() => {
             setContactToEdit(null);
-            invalidateCache('contacts_all');
-            fetchContacts(true);
+            // Delta-sync only the edited contact instead of re-fetching all 873 docs
+            syncSharedContacts('delta').then(setContacts);
         }}
       />
 
@@ -192,12 +189,17 @@ export function ContactList() {
               <Button
                 variant="outline"
                 size="icon"
-                onClick={() => {
-                  invalidateCache('contacts_all');
-                  fetchContacts(true);
-                  toast({ title: 'Refreshed', description: 'Contacts reloaded from database.' });
+                onClick={(e) => {
+                  const full = e.shiftKey;
+                  fetchContacts(full);
+                  toast({
+                    title: full ? 'Full Sync Started' : 'Synced',
+                    description: full
+                      ? 'Reloading full contacts directory from database.'
+                      : 'Checking for new & updated contacts (hold Shift to force full reload).',
+                  });
                 }}
-                title="Refresh contacts"
+                title="Sync contacts (Shift+Click for full reload)"
                 disabled={isLoading}
                 className="min-h-[44px] min-w-[44px] md:h-10 md:w-10 rounded-xl shrink-0"
               >

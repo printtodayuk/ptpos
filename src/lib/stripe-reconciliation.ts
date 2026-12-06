@@ -467,6 +467,7 @@ export async function recordOnlineInvoicePayment(
       adminChecked: false,
       checkedBy: null,
       createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     });
 
     // 4. CREATE IMMUTABLE IDEMPOTENCY LOCK
@@ -515,6 +516,7 @@ export async function recordOnlineInvoicePayment(
         paymentStatus: jsPaymentStatus,
         tid: newTid,
         history: [...(jsData.history || []), historyEntry],
+        updatedAt: serverTimestamp(),
       });
 
       const primaryInvFields = computeInvoicePaymentFields(totalAmount, jsNewPaid, invData.status);

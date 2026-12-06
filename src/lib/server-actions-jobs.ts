@@ -29,6 +29,7 @@ import { addTransaction, getNextTransactionId } from './server-actions';
 import { getLondonDateString, getLondonCurrentDate } from '@/lib/london-time';
 import { syncLinkedInvoicesFromJobSheet } from './invoice-sync';
 import { deleteJobSheetCascade } from './server-actions-cascade-delete';
+import { getDeletedIdsSince } from './sync-meta';
 
 
 const CreateJobSheetSchema = JobSheetSchema.omit({
@@ -295,6 +296,7 @@ export async function updateJobSheet(
         paymentStatus: recalculatedPaymentStatus,
         searchKeywords: keywords,
         date: Timestamp.fromDate(validatedData.data.date as Date),
+        updatedAt: serverTimestamp(),
     };
     if (validatedData.data.tid) {
       dataToUpdate.tid = validatedData.data.tid;
@@ -459,6 +461,44 @@ export async function getAllJobSheets(): Promise<JobSheet[]> {
   } catch (e) {
     console.error('Error fetching all job sheets:', e);
     return [];
+  }
+}
+
+export async function syncJobSheetsDelta(sinceMs?: number): Promise<{
+  mode: 'full' | 'delta';
+  items: JobSheet[];
+  deletedIds: string[];
+  serverTimeMs: number;
+}> {
+  const serverTimeMs = Date.now();
+
+  if (!sinceMs || sinceMs <= 0) {
+    const items = await getAllJobSheets();
+    return { mode: 'full', items, deletedIds: [], serverTimeMs };
+  }
+
+  try {
+    const overlapTs = Timestamp.fromMillis(Math.max(0, sinceMs - 60 * 1000));
+    const [createdSnap, updatedSnap, deletedIds] = await Promise.all([
+      getDocs(query(collection(db, 'jobSheets'), where('createdAt', '>=', overlapTs))),
+      getDocs(query(collection(db, 'jobSheets'), where('updatedAt', '>=', overlapTs))),
+      getDeletedIdsSince('jobSheets', sinceMs),
+    ]);
+
+    const byId = new Map<string, JobSheet>();
+    createdSnap.docs.forEach((d) => byId.set(d.id, mapDocToJobSheet(d)));
+    updatedSnap.docs.forEach((d) => byId.set(d.id, mapDocToJobSheet(d)));
+
+    return {
+      mode: 'delta',
+      items: Array.from(byId.values()),
+      deletedIds,
+      serverTimeMs,
+    };
+  } catch (err) {
+    console.error('Error in syncJobSheetsDelta, falling back to full:', err);
+    const items = await getAllJobSheets();
+    return { mode: 'full', items, deletedIds: [], serverTimeMs };
   }
 }
 
@@ -869,6 +909,7 @@ export async function createJobSheetFromTillLogs({
       operator: operator || 'PTMGH',
       date: Timestamp.fromDate(dateObj),
       createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
       searchKeywords: keywords,
       history: [initialHistoryEntry],
     };
@@ -882,6 +923,7 @@ export async function createJobSheetFromTillLogs({
       const targetRef = doc(db, 'transactions', tx.id);
       batch.update(targetRef, {
         jid: newJobId,
+        updatedAt: serverTimestamp(),
       });
     });
     await batch.commit();

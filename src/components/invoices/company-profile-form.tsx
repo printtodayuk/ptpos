@@ -16,6 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import { CompanyProfileSchema, paymentMethods } from '@/lib/types';
 import type { CompanyProfile, PaymentMethod, StripeEnvSlot } from '@/lib/types';
 import { saveCompanyProfile } from '@/lib/server-actions-invoices';
+import { invalidatePersistentCache } from '@/lib/client-cache';
 
 type CompanyProfileFormProps = {
   companyProfile?: CompanyProfile | null;
@@ -159,6 +160,7 @@ export function CompanyProfileForm({ companyProfile, onSuccess, onCancel }: Comp
       const payload = companyProfile ? { ...data, id: companyProfile.id } : data;
       const result = await saveCompanyProfile(payload);
       if (result.success) {
+        await invalidatePersistentCache('company_profiles_all');
         onSuccess();
       } else {
         console.error(result.message);

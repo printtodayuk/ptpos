@@ -53,12 +53,14 @@ service cloud.firestore {
     match /transactions/{txId} {
       allow read, delete: if true;
       allow create, update: if (!('paidAmount' in request.resource.data)
+                            || request.resource.data.paidAmount == null
                             || (request.resource.data.paidAmount is number && request.resource.data.paidAmount >= 0));
     }
 
     match /invoices/{invoiceId} {
       allow read, delete: if true;
       allow create, update: if (!('totalAmount' in request.resource.data)
+                            || request.resource.data.totalAmount == null
                             || (request.resource.data.totalAmount is number && request.resource.data.totalAmount >= 0));
     }
 
@@ -73,6 +75,7 @@ service cloud.firestore {
     match /expenses/{expenseId} {
       allow read, delete: if true;
       allow create, update: if (!('totalAmount' in request.resource.data)
+                            || request.resource.data.totalAmount == null
                             || (request.resource.data.totalAmount is number && request.resource.data.totalAmount >= 0));
     }
 

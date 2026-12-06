@@ -35,7 +35,7 @@ type TransactionsTableProps = {
   transactions: Transaction[];
   onDelete?: (transaction: Transaction) => void;
   onEdit?: (transaction: Transaction) => void;
-  onTransactionChecked?: () => void;
+  onTransactionChecked?: (transactionId?: string) => void;
   showAdminControls?: boolean;
   selectable?: boolean;
   onSelectionChange?: (selectedIds: string[]) => void;
@@ -85,7 +85,7 @@ export function TransactionsTable({
       const result = await markTransactionAsChecked(id);
       if (result.success) {
         toast({ title: 'Success', description: result.message });
-        onTransactionChecked?.();
+        onTransactionChecked?.(id);
       } else {
         toast({
           variant: 'destructive',
