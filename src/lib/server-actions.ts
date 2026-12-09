@@ -1072,6 +1072,129 @@ export async function getTillStats() {
     }
 }
 
+export type TodaySalesSummary = {
+    success: boolean;
+    londonDateStr: string;
+    totalSales: number;
+    totalCount: number;
+    cardTotal: number;
+    cardCount: number;
+    bankTotal: number;
+    bankCount: number;
+    onlinePayTotal: number;
+    onlinePayCount: number;
+    cashTotal: number;
+    cashCount: number;
+};
+
+/**
+ * Fetches today's sales summary across ALL payment methods (Till + Invoicing + Stripe),
+ * strictly scoped to today's London calendar date so figures automatically reset daily at 00:00 UK time.
+ */
+export async function getTodaySalesSummary(): Promise<TodaySalesSummary> {
+    const now = new Date();
+    const todayLondonStr = getLondonDateString(now);
+
+    try {
+        const start = startOfDay(now);
+        const end = endOfDay(now);
+
+        // Tight +/- 24h timestamp window so Firestore only reads today's docs (very low reads)
+        const queryStart = Timestamp.fromDate(new Date(start.getTime() - 24 * 3600 * 1000));
+        const queryEnd = Timestamp.fromDate(new Date(end.getTime() + 24 * 3600 * 1000));
+
+        const snap = await getDocs(
+            query(
+                collection(db, 'transactions'),
+                where('date', '>=', queryStart),
+                where('date', '<=', queryEnd)
+            )
+        );
+
+        let totalSales = 0;
+        let totalCount = 0;
+        let cardTotal = 0;
+        let cardCount = 0;
+        let bankTotal = 0;
+        let bankCount = 0;
+        let onlinePayTotal = 0;
+        let onlinePayCount = 0;
+        let cashTotal = 0;
+        let cashCount = 0;
+
+        snap.docs.forEach((docSnap) => {
+            const data = docSnap.data();
+            const tDate = (data.date as Timestamp)?.toDate
+                ? (data.date as Timestamp).toDate()
+                : data.date
+                ? new Date(data.date)
+                : new Date();
+
+            // Strictly match today's London date so totals reset cleanly at 00:00 London time
+            if (getLondonDateString(tDate) !== todayLondonStr) return;
+
+            const amount = Number(data.paidAmount) || Number(data.totalAmount) || 0;
+            const method = String(data.paymentMethod || '');
+
+            totalSales += amount;
+            totalCount += 1;
+
+            if (method === 'Cash') {
+                cashTotal += amount;
+                cashCount += 1;
+            } else if (method === 'Card Payment' || method === 'Card Payment - AI') {
+                cardTotal += amount;
+                cardCount += 1;
+            } else if (
+                method === 'Bank Transfer' ||
+                method === 'ST Bank Transfer' ||
+                method === 'AIR Bank Transfer'
+            ) {
+                bankTotal += amount;
+                bankCount += 1;
+            } else if (
+                method === 'Stripe PT' ||
+                method === 'Stripe TA' ||
+                method === 'Stripe ST'
+            ) {
+                onlinePayTotal += amount;
+                onlinePayCount += 1;
+            }
+        });
+
+        return {
+            success: true,
+            londonDateStr: todayLondonStr,
+            totalSales: Number(totalSales.toFixed(2)),
+            totalCount,
+            cardTotal: Number(cardTotal.toFixed(2)),
+            cardCount,
+            bankTotal: Number(bankTotal.toFixed(2)),
+            bankCount,
+            onlinePayTotal: Number(onlinePayTotal.toFixed(2)),
+            onlinePayCount,
+            cashTotal: Number(cashTotal.toFixed(2)),
+            cashCount,
+        };
+    } catch (e) {
+        console.error('Error fetching today sales summary:', e);
+        return {
+            success: false,
+            londonDateStr: todayLondonStr,
+            totalSales: 0,
+            totalCount: 0,
+            cardTotal: 0,
+            cardCount: 0,
+            bankTotal: 0,
+            bankCount: 0,
+            onlinePayTotal: 0,
+            onlinePayCount: 0,
+            cashTotal: 0,
+            cashCount: 0,
+        };
+    }
+}
+
 export async function getTillTransactionsByDate(
     targetDate: Date | string
 ): Promise<Transaction[]> {

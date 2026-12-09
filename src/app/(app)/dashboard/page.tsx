@@ -13,6 +13,7 @@ import { LiveOperatorStatus } from '@/components/attendance/live-operator-status
 import { DashboardClockInCard } from '@/components/attendance/dashboard-clock-in-card';
 import { TaskDashboardSection } from '@/components/tasks/TaskDashboardSection';
 import { NoticeDisplay } from '@/components/dashboard/notice-display';
+import { TodaySalesCard } from '@/components/dashboard/today-sales-card';
 import { useSession } from '@/components/auth/session-provider';
 
 export default function DashboardPage() {
@@ -111,6 +112,9 @@ export default function DashboardPage() {
       <DashboardClockInCard />
 
       <NoticeDisplay />
+
+      {/* Daily Sales Summary (Today's Sales, Card, Bank, Online Pay / Stripe, Cash — Resets Daily) */}
+      <TodaySalesCard />
       
        <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md shadow-sm">
         <CardHeader className="border-b border-slate-100 dark:border-slate-800/60 pb-4">

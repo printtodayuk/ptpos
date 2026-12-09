@@ -6,7 +6,6 @@ import { enGB } from 'date-fns/locale';
 import { Clock, Receipt, RefreshCw, Sparkles, Store } from 'lucide-react';
 
 import { FeatureGuard } from '@/components/features/feature-guard';
-import { TillStats } from '@/components/transactions/till-stats';
 import { TillForm } from '@/components/transactions/till-form';
 import { TillLogsSection } from '@/components/transactions/till-logs-section';
 import { ReceiptDialog } from '@/components/transactions/receipt-dialog';
@@ -156,14 +155,7 @@ export default function NonInvoicingPage() {
           </div>
         </div>
 
-        {/* 1. Related Sales Summary Cards */}
-        <TillStats
-          transactions={transactions}
-          loading={isLoading}
-          dateLabel={format(selectedDate, 'dd/MM/yyyy', { locale: enGB })}
-        />
-
-        {/* 2. Till Sale Form */}
+        {/* 1. Till Sale Form */}
         <TillForm
           selectedDate={selectedDate}
           onDateChange={setSelectedDate}
